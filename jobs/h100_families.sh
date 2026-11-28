@@ -13,6 +13,7 @@ TAG=$(echo "$GPU" | grep -oE "H100|H200|B200|L40S|L40|4090|5090|L4|6000 Ada|PRO 
 export DATA_SUFFIX=-$TAG
 echo "GPU $GPU: data folders end in $DATA_SUFFIX"
 [ -L ~/.cache/huggingface ] || { [ -d /workspace/.cache/huggingface ] && { rm -rf ~/.cache/huggingface; mkdir -p ~/.cache; ln -s /workspace/.cache/huggingface ~/.cache/huggingface; }; } || true
+python upload_results.py --check || { echo "STOP: fix the token, then start again. No GPU work was done."; exit 1; }
 clean() { rm -rf ~/.cache/huggingface/hub/models--* 2>/dev/null; echo "cleared model cache"; }
 save() { tar czf /workspace/logs.tar.gz -C "$(pwd)" logs 2>/dev/null; python upload_results.py || true; }
 step() { echo; echo "=================== $* ==================="; if bash "$@"; then echo "OK: $*"; else echo "FAILED: $* (continuing)"; fi; save; }
@@ -28,3 +29,13 @@ for F in ${FAMILIES:-mistral-7b llama3.1-8b qwen2.5-14b}; do
   clean
 done
 echo; echo "Results in /workspace:"; ls -la /workspace/results-*.tar.gz 2>/dev/null
+save
+if python upload_results.py; then
+  echo "All results uploaded."
+  if [ "${AUTO_TERMINATE:-1}" = 1 ] && [ -n "$RUNPOD_POD_ID" ] && command -v runpodctl >/dev/null; then
+    echo "Terminating this pod in 2 minutes so it stops billing. Press Ctrl+C in this log view to keep watching; to cancel, run: touch /workspace/KEEP_POD"
+    sleep 120; [ -f /workspace/KEEP_POD ] || runpodctl remove pod "$RUNPOD_POD_ID"
+  fi
+else
+  echo "SOME UPLOADS FAILED: the pod stays on. Download /workspace/results-*.tar.gz from Jupyter, then terminate the pod."
+fi
