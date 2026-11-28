@@ -20,7 +20,7 @@ FAMILIES = {
         "fp16":       dict(model="meta-llama/Meta-Llama-3.1-8B-Instruct", quantization=None, dtype="float16"),
         "fp8":        dict(model="meta-llama/Meta-Llama-3.1-8B-Instruct", quantization="fp8", dtype="bfloat16"),
         "int8-w8a16": dict(model="RedHatAI/Meta-Llama-3.1-8B-Instruct-quantized.w8a16", quantization=None, dtype="float16"),
-        "int4-gptq":  dict(model="hugging-quants/Meta-Llama-3.1-8B-Instruct-GPTQ-INT4", quantization=None, dtype="float16"),
+        "int4-w4a16": dict(model="RedHatAI/Meta-Llama-3.1-8B-Instruct-quantized.w4a16", quantization=None, dtype="float16"),
         "int4-awq":   dict(model="hugging-quants/Meta-Llama-3.1-8B-Instruct-AWQ-INT4", quantization=None, dtype="float16"),
         "int8-wo":    dict(model="meta-llama/Meta-Llama-3.1-8B-Instruct", quantization="int8_per_channel_weight_only", dtype="bfloat16"),
         "kv-fp8":     dict(model="meta-llama/Meta-Llama-3.1-8B-Instruct", quantization=None, dtype="bfloat16", kv_cache_dtype="fp8"),
@@ -31,7 +31,7 @@ FAMILIES = {
         "fp16":     dict(model="mistralai/Mistral-7B-Instruct-v0.3", quantization=None, dtype="float16"),
         "fp8":      dict(model="mistralai/Mistral-7B-Instruct-v0.3", quantization="fp8", dtype="bfloat16"),
         "int8-wo":  dict(model="mistralai/Mistral-7B-Instruct-v0.3", quantization="int8_per_channel_weight_only", dtype="bfloat16"),
-        "int4-llmc": dict(model="ckpt/mistral-7b-w4a16", quantization=None, dtype="bfloat16"),
+        "int4-w4a16": dict(model="RedHatAI/Mistral-7B-Instruct-v0.3-GPTQ-4bit", quantization=None, dtype="float16"),
         "kv-fp8":   dict(model="mistralai/Mistral-7B-Instruct-v0.3", quantization=None, dtype="bfloat16", kv_cache_dtype="fp8"),
     },
     # Meta's Muse Glimmer, released openly under Apache 2.0, so no license approval is needed. About 30B parameters with a
@@ -65,7 +65,7 @@ FAMILIES = {
     },
 }
 NAMES = {"bf16": "BF16", "fp16": "FP16", "fp8": "FP8", "int8-gptq": "INT8 GPTQ", "int8-w8a16": "INT8 W8A16", "int8-wo": "INT8 weight-only",
-         "int4-gptq": "INT4 GPTQ", "int4-awq": "INT4 AWQ", "int4-llmc": "INT4 GPTQ, llm-compressor", "int4-bnb": "INT4 bitsandbytes", "kv-fp8": "BF16, FP8 KV cache"}
+         "int4-gptq": "INT4 GPTQ", "int4-awq": "INT4 AWQ", "int4-llmc": "INT4 GPTQ, llm-compressor", "int4-bnb": "INT4 bitsandbytes", "kv-fp8": "BF16, FP8 KV cache", "int4-w4a16": "INT4 W4A16"}
 ORDER = list(NAMES)
 
 def configs(family):

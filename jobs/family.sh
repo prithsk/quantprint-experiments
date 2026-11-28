@@ -11,6 +11,9 @@ for c in ${READY//,/ }; do
   [ -f $D/$c.done ] && { echo "$c already collected"; continue; }; rm -f $D/$c.jsonl
   B=1,64; [ "$c" = bf16 ] && B=1,8,64
   python collect.py --family $F --config $c --batches $B --repeats ${REPEATS:-2} --probes 120 2>&1 | grep -E "probes in|wrote|Error|error" || true
+  M=$(python -c "import families; print(families.configs('$F')['$c']['model'])")
+  B0=$(python -c "import families; print(families.configs('$F')['bf16']['model'])")
+  [ "$M" != "$B0" ] && rm -rf ~/.cache/huggingface/hub/models--${M//\//--} /workspace/.cache/huggingface/hub/models--${M//\//--} 2>/dev/null
   if [ -s $D/$c.jsonl ]; then touch $D/$c.done
   elif [ "$c" = bf16 ]; then echo "STOP: the BF16 reference produced no data, and every other setup depends on it"; exit 1
   else echo "SKIP: $c produced no data, so the analysis leaves it out; its error is in the lines above"; fi
