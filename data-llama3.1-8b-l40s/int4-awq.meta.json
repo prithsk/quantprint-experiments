@@ -1,0 +1,13 @@
+{
+  "config": "int4-awq",
+  "family": "llama3.1-8b",
+  "model": "hugging-quants/Meta-Llama-3.1-8B-Instruct-AWQ-INT4",
+  "vllm": "0.34.0",
+  "torch": "2.14.0+cu130",
+  "gpu": "NVIDIA L40S",
+  "prefix_cache": false,
+  "probes": 120,
+  "tokens": 64,
+  "k": 5,
+  "date": "2026-11-28T03:00:05+00:00"
+}

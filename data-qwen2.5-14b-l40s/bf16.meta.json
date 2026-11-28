@@ -1,0 +1,13 @@
+{
+  "config": "bf16",
+  "family": "qwen2.5-14b",
+  "model": "Qwen/Qwen2.5-14B-Instruct",
+  "vllm": "0.34.0",
+  "torch": "2.14.0+cu130",
+  "gpu": "NVIDIA L40S",
+  "prefix_cache": false,
+  "probes": 120,
+  "tokens": 64,
+  "k": 5,
+  "date": "2026-11-28T03:27:14+00:00"
+}

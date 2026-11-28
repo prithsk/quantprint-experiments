@@ -1,0 +1,13 @@
+{
+  "config": "int8-w8a16",
+  "family": "llama3.1-8b",
+  "model": "RedHatAI/Meta-Llama-3.1-8B-Instruct-quantized.w8a16",
+  "vllm": "0.34.0",
+  "torch": "2.14.0+cu130",
+  "gpu": "NVIDIA L40S",
+  "prefix_cache": false,
+  "probes": 120,
+  "tokens": 64,
+  "k": 5,
+  "date": "2026-11-28T02:53:17+00:00"
+}
