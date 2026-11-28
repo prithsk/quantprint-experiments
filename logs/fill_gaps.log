@@ -1,0 +1,888 @@
+Installing, about 3 minutes the first time...
+GPU: NVIDIA L40S, 46068 MiB
+UPLOAD CHECK OK: results will go to https://huggingface.co/datasets/pthugg/quantprint-results
+
+=================== jobs/family.sh qwen2.5-14b ===================
+OK       bf16        Qwen/Qwen2.5-14B-Instruct
+OK       fp16        Qwen/Qwen2.5-14B-Instruct
+OK       fp8         Qwen/Qwen2.5-14B-Instruct
+OK       int8-gptq   Qwen/Qwen2.5-14B-Instruct-GPTQ-Int8
+OK       int4-gptq   Qwen/Qwen2.5-14B-Instruct-GPTQ-Int4
+OK       int4-awq    Qwen/Qwen2.5-14B-Instruct-AWQ
+OK       kv-fp8      Qwen/Qwen2.5-14B-Instruct
+
+READY: bf16,fp16,fp8,int8-gptq,int4-gptq,int4-awq,kv-fp8
+bf16 already collected
+fp16 already collected
+fp8 already collected
+int8-gptq already collected
+int4-gptq batch 1 repeat 0: 120 probes in 100 s
+int4-gptq batch 1 repeat 1: 120 probes in 100 s
+int4-gptq batch 1 repeat 2: 120 probes in 100 s
+int4-gptq batch 64 repeat 0: 120 probes in 23 s
+int4-gptq batch 64 repeat 1: 120 probes in 23 s
+int4-gptq batch 64 repeat 2: 120 probes in 24 s
+wrote /root/quantprint-experiments/data-qwen2.5-14b-l40s/int4-gptq.jsonl
+int4-awq batch 1 repeat 0: 120 probes in 101 s
+int4-awq batch 1 repeat 1: 120 probes in 101 s
+int4-awq batch 1 repeat 2: 120 probes in 101 s
+int4-awq batch 64 repeat 0: 120 probes in 24 s
+int4-awq batch 64 repeat 1: 120 probes in 24 s
+int4-awq batch 64 repeat 2: 120 probes in 24 s
+wrote /root/quantprint-experiments/data-qwen2.5-14b-l40s/int4-awq.jsonl
+kv-fp8 already collected
+## RQ1: shift from each precision against the noise floor
+
+| Comparison | Mean abs shift, nats | AUC against noise |
+|---|---|---|
+| Same precision, repeat at batch 1 | 0.00000 | --- |
+| Same precision, batch 1 vs 8 | 0.01028 | --- |
+| Same precision, batch 1 vs 64 | 0.00988 | --- |
+| BF16 vs FP16 (control) | 0.00980 | 0.608 |
+| BF16 vs FP8 | 0.03194 | 0.942 |
+| BF16 vs INT8 GPTQ | 0.01136 | 0.709 |
+| BF16 vs INT4 GPTQ | 0.05499 | 0.915 |
+| BF16 vs INT4 AWQ | 0.06560 | 0.922 |
+| BF16 vs BF16, FP8 KV cache | 0.02823 | 0.925 |
+
+## Systematic or random: agreement of per-token shifts across two runs at different batch sizes, the fair test
+## Direction detector: correlation with each precision's fingerprint, power at 1% false positives
+
+| Precision | Mean score, same precision | Mean score, BF16 noise | 5 prompts | 10 prompts | 20 prompts | 50 prompts |
+|---|---|---|---|---|---|---|
+| FP16 | 0.980 | 0.595 | 100% | 100% | 100% | 100% |
+| FP8 | 0.490 | 0.112 | 51% | 84% | 99% | 100% |
+| INT8 GPTQ | 0.989 | 0.502 | 100% | 100% | 100% | 100% |
+| INT4 GPTQ | 0.999 | 0.064 | 100% | 100% | 100% | 100% |
+| INT4 AWQ | 1.000 | 0.083 | 100% | 100% | 100% | 100% |
+| BF16, FP8 KV cache | 0.837 | 0.185 | 99% | 100% | 100% | 100% |
+
+## RQ2: attribution accuracy on a held-out batch size
+bf16       arithmetic BF16                             batch-64 vs own batch-1, mean |shift| 0.00988 nats over 18,425 tokens
+fp16       arithmetic FP16                             batch-64 vs own batch-1, mean |shift| 0.00136 nats over 21,514 tokens
+fp8        arithmetic FP8 dynamic, BF16 activations    batch-64 vs own batch-1, mean |shift| 0.03234 nats over 11,170 tokens
+int8-gptq  arithmetic FP16                             batch-64 vs own batch-1, mean |shift| 0.00134 nats over 21,758 tokens
+int4-gptq  arithmetic FP16                             batch-64 vs own batch-1, mean |shift| 0.00152 nats over 21,654 tokens
+int4-awq   arithmetic FP16                             batch-64 vs own batch-1, mean |shift| 0.00158 nats over 21,721 tokens
+kv-fp8     arithmetic BF16, FP8 KV cache               batch-64 vs own batch-1, mean |shift| 0.01612 nats over 14,205 tokens
+
+ratio BF16 / FP16 batch effect: 7.3x
+   INT4 AWQ   f=0.1: 11/24  f=0.25: 45/84  f=0.5: 92/100
+   BF16, FP8 KV cache f=0.1: 8/16  f=0.25: 36/76  f=0.5: 89/100
+3. Attribution with a Bonferroni threshold, alpha = 1%/5 per fingerprint
+   alpha per fingerprint 0.010:
+      n=5: fp16 98.2%  fp8 50.5%  int4-awq 100.0%  int4-gptq 100.0%  int8-gptq 100.0%  kv-fp8 98.8%  bf16 94.8%
+      n=20: fp16 100.0%  fp8 99.8%  int4-awq 100.0%  int4-gptq 100.0%  int8-gptq 100.0%  kv-fp8 100.0%  bf16 96.2%
+      n=50: fp16 100.0%  fp8 100.0%  int4-awq 100.0%  int4-gptq 100.0%  int8-gptq 100.0%  kv-fp8 100.0%  bf16 95.8%
+   alpha per fingerprint 0.002:
+      n=5: fp16 97.8%  fp8 30.8%  int4-awq 100.0%  int4-gptq 100.0%  int8-gptq 100.0%  kv-fp8 95.0%  bf16 98.7%
+      n=20: fp16 100.0%  fp8 99.5%  int4-awq 100.0%  int4-gptq 100.0%  int8-gptq 100.0%  kv-fp8 100.0%  bf16 99.2%
+      n=50: fp16 100.0%  fp8 100.0%  int4-awq 100.0%  int4-gptq 100.0%  int8-gptq 100.0%  kv-fp8 100.0%  bf16 100.0%
+4a. Bootstrap 95% intervals for detection at 5 prompts, resampling prompts
+   FP16       95% interval 100% to 100%
+   FP8        95% interval 34% to 74%
+   INT8 GPTQ  95% interval 100% to 100%
+   INT4 GPTQ  95% interval 100% to 100%
+   INT4 AWQ   95% interval 100% to 100%
+   BF16, FP8 KV cache 95% interval 96% to 100%
+4b. Sample-size analysis: per-prompt direction scores, Gaussian approximation
+   FP16       same 0.980 sd 0.055   noise 0.595 sd 0.235   predicted prompts for 99% at 1%: 4
+   FP8        same 0.490 sd 0.344   noise 0.112 sd 0.395   predicted prompts for 99% at 1%: 21
+   INT8 GPTQ  same 0.989 sd 0.011   noise 0.502 sd 0.269   predicted prompts for 99% at 1%: 2
+   INT4 GPTQ  same 0.999 sd 0.005   noise 0.064 sd 0.507   predicted prompts for 99% at 1%: 2
+   INT4 AWQ   same 1.000 sd 0.001   noise 0.083 sd 0.493   predicted prompts for 99% at 1%: 2
+   BF16, FP8 KV cache same 0.837 sd 0.167   noise 0.185 sd 0.404   predicted prompts for 99% at 1%: 5
+Saved /workspace/results-qwen2.5-14b-l40s.tar.gz
+OK: jobs/family.sh qwen2.5-14b
+Processing Files (0 / 0)      : |          |  0.00B /  0.00B            
+New Data Upload               : |          |  0.00B /  0.00B            [A
+
+  ...s-qwen2.5-14b-l40s.tar.gz:   3%|▎         |  524kB / 19.4MB            [A[A
+
+  ...s-qwen2.5-14b-l40s.tar.gz:   3%|▎         |  524kB / 19.4MB            [A[AProcessing Files (0 / 1)      :   3%|▎         |  524kB / 19.4MB, 50.1kB/s  
+New Data Upload               :   3%|▎         |  524kB / 19.4MB, 50.1kB/s  [A
+
+  ...s-qwen2.5-14b-l40s.tar.gz:   3%|▎         |  524kB / 19.4MB            [A[A
+
+  ...s-qwen2.5-14b-l40s.tar.gz:   3%|▎         |  524kB / 19.4MB            [A[A
+
+  ...s-qwen2.5-14b-l40s.tar.gz:   3%|▎         |  524kB / 19.4MB            [A[A
+
+  ...s-qwen2.5-14b-l40s.tar.gz:   3%|▎         |  524kB / 19.4MB            [A[A
+
+  ...s-qwen2.5-14b-l40s.tar.gz:   3%|▎         |  524kB / 19.4MB            [A[A
+
+  ...s-qwen2.5-14b-l40s.tar.gz:   3%|▎         |  524kB / 19.4MB            [A[A
+
+  ...s-qwen2.5-14b-l40s.tar.gz:   3%|▎         |  524kB / 19.4MB            [A[A
+
+  ...s-qwen2.5-14b-l40s.tar.gz:   3%|▎         |  524kB / 19.4MB            [A[A
+
+  ...s-qwen2.5-14b-l40s.tar.gz:   5%|▌         | 1.05MB / 19.4MB            [A[AProcessing Files (0 / 1)      :   5%|▌         | 1.05MB / 19.4MB, 94.9kB/s  
+New Data Upload               :   5%|▌         | 1.05MB / 19.4MB, 94.9kB/s  [A
+
+  ...s-qwen2.5-14b-l40s.tar.gz:  11%|█         | 2.10MB / 19.4MB            [A[AProcessing Files (0 / 1)      :  11%|█         | 2.10MB / 19.4MB,  192kB/s  
+New Data Upload               :  11%|█         | 2.10MB / 19.4MB,  192kB/s  [A
+
+  ...s-qwen2.5-14b-l40s.tar.gz:  16%|█▌        | 3.15MB / 19.4MB            [A[AProcessing Files (0 / 1)      :  16%|█▌        | 3.15MB / 19.4MB,  287kB/s  
+New Data Upload               :  16%|█▌        | 3.15MB / 19.4MB,  287kB/s  [A
+
+  ...s-qwen2.5-14b-l40s.tar.gz:  16%|█▌        | 3.15MB / 19.4MB            [A[A
+
+  ...s-qwen2.5-14b-l40s.tar.gz:  22%|██▏       | 4.19MB / 19.4MB            [A[AProcessing Files (0 / 1)      :  22%|██▏       | 4.19MB / 19.4MB,  379kB/s  
+New Data Upload               :  22%|██▏       | 4.19MB / 19.4MB,  379kB/s  [A
+
+  ...s-qwen2.5-14b-l40s.tar.gz:  35%|███▌      | 6.81MB / 19.4MB            [A[AProcessing Files (0 / 1)      :  35%|███▌      | 6.81MB / 19.4MB,  617kB/s  
+New Data Upload               :  35%|███▌      | 6.81MB / 19.4MB,  617kB/s  [A
+
+  ...s-qwen2.5-14b-l40s.tar.gz:  49%|████▊     | 9.44MB / 19.4MB            [A[AProcessing Files (0 / 1)      :  49%|████▊     | 9.44MB / 19.4MB,  853kB/s  
+New Data Upload               :  49%|████▊     | 9.44MB / 19.4MB,  853kB/s  [A
+
+  ...s-qwen2.5-14b-l40s.tar.gz:  73%|███████▎  | 14.2MB / 19.4MB            [A[AProcessing Files (0 / 1)      :  73%|███████▎  | 14.2MB / 19.4MB, 1.28MB/s  
+New Data Upload               :  73%|███████▎  | 14.2MB / 19.4MB, 1.28MB/s  [A
+
+  ...s-qwen2.5-14b-l40s.tar.gz: 100%|█████████▉| 19.4MB / 19.4MB            [A[AProcessing Files (0 / 1)      : 100%|█████████▉| 19.4MB / 19.4MB, 1.75MB/s  
+New Data Upload               : 100%|█████████▉| 19.4MB / 19.4MB, 1.75MB/s  [A
+
+  ...s-qwen2.5-14b-l40s.tar.gz: 100%|█████████▉| 19.4MB / 19.4MB            [A[A
+
+  ...s-qwen2.5-14b-l40s.tar.gz: 100%|█████████▉| 19.4MB / 19.4MB            [A[A
+
+  ...s-qwen2.5-14b-l40s.tar.gz: 100%|█████████▉| 19.4MB / 19.4MB            [A[A
+
+  ...s-qwen2.5-14b-l40s.tar.gz: 100%|█████████▉| 19.4MB / 19.4MB            [A[A
+
+  ...s-qwen2.5-14b-l40s.tar.gz: 100%|█████████▉| 19.4MB / 19.4MB            [A[A
+
+  ...s-qwen2.5-14b-l40s.tar.gz: 100%|█████████▉| 19.4MB / 19.4MB            [A[A
+
+  ...s-qwen2.5-14b-l40s.tar.gz: 100%|█████████▉| 19.4MB / 19.4MB            [A[A
+
+  ...s-qwen2.5-14b-l40s.tar.gz: 100%|█████████▉| 19.4MB / 19.4MB            [A[A
+
+  ...s-qwen2.5-14b-l40s.tar.gz: 100%|█████████▉| 19.4MB / 19.4MB            [A[A
+
+  ...s-qwen2.5-14b-l40s.tar.gz: 100%|█████████▉| 19.4MB / 19.4MB            [A[A
+
+  ...s-qwen2.5-14b-l40s.tar.gz: 100%|█████████▉| 19.4MB / 19.4MB            [A[A
+
+  ...s-qwen2.5-14b-l40s.tar.gz: 100%|█████████▉| 19.4MB / 19.4MB            [A[A
+
+  ...s-qwen2.5-14b-l40s.tar.gz: 100%|█████████▉| 19.4MB / 19.4MB            [A[A
+
+  ...s-qwen2.5-14b-l40s.tar.gz: 100%|█████████▉| 19.4MB / 19.4MB            [A[A
+
+  ...s-qwen2.5-14b-l40s.tar.gz: 100%|█████████▉| 19.4MB / 19.4MB            [A[A
+
+  ...s-qwen2.5-14b-l40s.tar.gz: 100%|█████████▉| 19.4MB / 19.4MB            [A[A
+
+  ...s-qwen2.5-14b-l40s.tar.gz: 100%|█████████▉| 19.4MB / 19.4MB            [A[A
+
+  ...s-qwen2.5-14b-l40s.tar.gz: 100%|█████████▉| 19.4MB / 19.4MB            [A[A
+
+  ...s-qwen2.5-14b-l40s.tar.gz: 100%|██████████| 19.4MB / 19.4MB            [A[AProcessing Files (1 / 1)      : 100%|██████████| 19.4MB / 19.4MB, 1.47MB/s  
+New Data Upload               : 100%|██████████| 19.4MB / 19.4MB, 1.47MB/s  [A
+
+
+Validating                    :           |   0%            [A[A[A
+
+
+Validating                    :           |   0%            [A[A[A
+
+  ...s-qwen2.5-14b-l40s.tar.gz: 100%|██████████| 19.4MB / 19.4MB            [A[A
+
+
+Validating                    :           |   0%            [A[A[A
+
+  ...s-qwen2.5-14b-l40s.tar.gz: 100%|██████████| 19.4MB / 19.4MB            [A[A
+
+
+Validating                    :           |   0%            [A[A[A
+
+  ...s-qwen2.5-14b-l40s.tar.gz: 100%|██████████| 19.4MB / 19.4MB            [A[A
+
+
+Validating                    : ██████████| 100%            [A[A[A
+
+  ...s-qwen2.5-14b-l40s.tar.gz: 100%|██████████| 19.4MB / 19.4MB            [A[A
+
+
+Validating                    : ██████████| 100%            [A[A[A
+
+  ...s-qwen2.5-14b-l40s.tar.gz: 100%|██████████| 19.4MB / 19.4MB            [A[A
+
+
+Validating                    : ██████████| 100%            [A[A[AProcessing Files (1 / 1)      : 100%|██████████| 19.4MB / 19.4MB, 1.41MB/s  
+New Data Upload               : 100%|██████████| 19.4MB / 19.4MB, 1.41MB/s  
+Validating                    : ██████████| 100%            
+  ...s-qwen2.5-14b-l40s.tar.gz: 100%|██████████| 19.4MB / 19.4MB            
+uploaded results-qwen2.5-14b-l40s.tar.gz to huggingface.co/datasets/pthugg/quantprint-results
+Processing Files (0 / 0)      : |          |  0.00B /  0.00B            
+New Data Upload               : |          |  0.00B /  0.00B            [A
+
+  /workspace/logs.tar.gz      : 100%|██████████|  153kB /  153kB            [A[A
+
+  /workspace/logs.tar.gz      : 100%|██████████|  153kB /  153kB            [A[AProcessing Files (1 / 1)      : 100%|██████████|  153kB /  153kB, 14.6kB/s  
+New Data Upload               : 100%|██████████|  153kB /  153kB, 14.6kB/s  [A
+
+  /workspace/logs.tar.gz      : 100%|██████████|  153kB /  153kB            [A[A
+
+  /workspace/logs.tar.gz      : 100%|██████████|  153kB /  153kB            [A[A
+
+  /workspace/logs.tar.gz      : 100%|██████████|  153kB /  153kB            [A[A
+
+  /workspace/logs.tar.gz      : 100%|██████████|  153kB /  153kB            [A[A
+
+  /workspace/logs.tar.gz      : 100%|██████████|  153kB /  153kB            [A[A
+
+  /workspace/logs.tar.gz      : 100%|██████████|  153kB /  153kB            [A[A
+
+  /workspace/logs.tar.gz      : 100%|██████████|  153kB /  153kB            [A[A
+
+  /workspace/logs.tar.gz      : 100%|██████████|  153kB /  153kB            [A[A
+
+  /workspace/logs.tar.gz      : 100%|██████████|  153kB /  153kB            [A[A
+
+  /workspace/logs.tar.gz      : 100%|██████████|  153kB /  153kB            [A[A
+
+  /workspace/logs.tar.gz      : 100%|██████████|  153kB /  153kB            [A[A
+
+  /workspace/logs.tar.gz      : 100%|██████████|  153kB /  153kB            [A[A
+
+  /workspace/logs.tar.gz      : 100%|██████████|  153kB /  153kB            [A[A
+
+
+Validating                    :           |   0%            [A[A[A
+
+
+Validating                    :           |   0%            [A[A[A
+
+  /workspace/logs.tar.gz      : 100%|██████████|  153kB /  153kB            [A[A
+
+
+Validating                    :           |   0%            [A[A[A
+
+  /workspace/logs.tar.gz      : 100%|██████████|  153kB /  153kB            [A[A
+
+
+Validating                    : ██████████| 100%            [A[A[A
+
+  /workspace/logs.tar.gz      : 100%|██████████|  153kB /  153kB            [A[A
+
+
+Validating                    : ██████████| 100%            [A[A[A
+
+  /workspace/logs.tar.gz      : 100%|██████████|  153kB /  153kB            [A[A
+
+
+Validating                    : ██████████| 100%            [A[A[AProcessing Files (1 / 1)      : 100%|██████████|  153kB /  153kB, 12.4kB/s  
+New Data Upload               : 100%|██████████|  153kB /  153kB, 12.4kB/s  
+Validating                    : ██████████| 100%            
+  /workspace/logs.tar.gz      : 100%|██████████|  153kB /  153kB            
+uploaded logs.tar.gz to huggingface.co/datasets/pthugg/quantprint-results
+cleared model cache
+
+=================== jobs/family.sh llama3.1-8b ===================
+OK       bf16        meta-llama/Meta-Llama-3.1-8B-Instruct  (gated, access works)
+OK       fp16        meta-llama/Meta-Llama-3.1-8B-Instruct  (gated, access works)
+OK       fp8         meta-llama/Meta-Llama-3.1-8B-Instruct  (gated, access works)
+OK       int8-w8a16  RedHatAI/Meta-Llama-3.1-8B-Instruct-quantized.w8a16
+OK       int4-w4a16  RedHatAI/Meta-Llama-3.1-8B-Instruct-quantized.w4a16
+OK       int4-awq    hugging-quants/Meta-Llama-3.1-8B-Instruct-AWQ-INT4
+OK       int8-wo     meta-llama/Meta-Llama-3.1-8B-Instruct  (gated, access works)
+OK       kv-fp8      meta-llama/Meta-Llama-3.1-8B-Instruct  (gated, access works)
+
+READY: bf16,fp16,fp8,int8-w8a16,int4-w4a16,int4-awq,int8-wo,kv-fp8
+bf16 already collected
+fp16 already collected
+fp8 already collected
+int8-w8a16 already collected
+pydantic_core._pydantic_core.ValidationError: 1 validation error for VllmConfig
+  Value error, GPTQ group activation ordering (desc_act=True) is no longer supported. Use a checkpoint with static activation ordering or desc_act=False. [type=value_error, input_value=ArgsKwargs((), {'model_co... 'shutdown_timeout': 0}), input_type=ArgsKwargs]
+    For further information visit https://errors.pydantic.dev/2.14/v/value_error
+SKIP: int4-w4a16 produced no data, so the analysis leaves it out; its error is in the lines above
+int4-awq already collected
+int8-wo already collected
+kv-fp8 already collected
+## RQ1: shift from each precision against the noise floor
+
+| Comparison | Mean abs shift, nats | AUC against noise |
+|---|---|---|
+| Same precision, repeat at batch 1 | 0.00000 | --- |
+| Same precision, batch 1 vs 8 | 0.00733 | --- |
+| Same precision, batch 1 vs 64 | 0.00709 | --- |
+| BF16 vs FP16 (control) | 0.00712 | 0.622 |
+| BF16 vs FP8 | 0.02658 | 0.964 |
+| BF16 vs INT8 W8A16 | 0.01774 | 0.918 |
+| BF16 vs INT8 weight-only | 0.00335 | 0.380 |
+| BF16 vs INT4 AWQ | 0.06204 | 0.969 |
+| BF16 vs BF16, FP8 KV cache | 0.01689 | 0.917 |
+
+## Systematic or random: agreement of per-token shifts across two runs at different batch sizes, the fair test
+## Direction detector: correlation with each precision's fingerprint, power at 1% false positives
+
+| Precision | Mean score, same precision | Mean score, BF16 noise | 5 prompts | 10 prompts | 20 prompts | 50 prompts |
+|---|---|---|---|---|---|---|
+| FP16 | 0.989 | 0.639 | 100% | 100% | 100% | 100% |
+| FP8 | 0.478 | 0.183 | 39% | 57% | 90% | 100% |
+| INT8 W8A16 | 0.998 | 0.223 | 100% | 100% | 100% | 100% |
+| INT4 AWQ | 1.000 | -0.012 | 100% | 100% | 100% | 100% |
+| BF16, FP8 KV cache | 0.685 | 0.204 | 81% | 98% | 100% | 100% |
+
+## RQ2: attribution accuracy on a held-out batch size
+bf16       arithmetic BF16                             batch-64 vs own batch-1, mean |shift| 0.00709 nats over 17,223 tokens
+fp16       arithmetic FP16                             batch-64 vs own batch-1, mean |shift| 0.00088 nats over 19,447 tokens
+fp8        arithmetic FP8 dynamic, BF16 activations    batch-64 vs own batch-1, mean |shift| 0.02645 nats over 10,712 tokens
+int8-w8a16 arithmetic FP16                             batch-64 vs own batch-1, mean |shift| 0.00091 nats over 19,246 tokens
+int8-wo    arithmetic BF16, INT8 weights               batch-64 vs own batch-1, mean |shift| 0.00711 nats over 17,959 tokens
+int4-awq   arithmetic FP16                             batch-64 vs own batch-1, mean |shift| 0.00096 nats over 19,612 tokens
+kv-fp8     arithmetic BF16, FP8 KV cache               batch-64 vs own batch-1, mean |shift| 0.01287 nats over 14,505 tokens
+
+ratio BF16 / FP16 batch effect: 8.0x
+Traceback (most recent call last):
+  File "/root/quantprint-experiments/robustness.py", line 109, in <module>
+    pick = rng.sample(pids, n); m = {c: statistics.mean(score[(k, c)][p] for p in pick) for c in CFGS}
+           ^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/random.py", line 430, in sample
+    raise ValueError("Sample larger than population or is negative")
+ValueError: Sample larger than population or is negative
+1a. Rounding returned log-probabilities, detection at 5 / 20 prompts
+   4 decimals: FP16 100/100  FP8 32/85  INT8 W8A16 100/100  INT8 weight-only 1/0  INT4 AWQ 100/100  BF16, FP8 KV cache 82/100
+   3 decimals: FP16 100/100  FP8 32/86  INT8 W8A16 100/100  INT8 weight-only 1/0  INT4 AWQ 100/100  BF16, FP8 KV cache 82/100
+   2 decimals: FP16 100/100  FP8 33/87  INT8 W8A16 100/100  INT8 weight-only 1/1  INT4 AWQ 100/100  BF16, FP8 KV cache 83/100
+   1 decimals: FP16 7/37  FP8 49/96  INT8 W8A16 100/100  INT8 weight-only 1/0  INT4 AWQ 100/100  BF16, FP8 KV cache 89/100
+1b. Gaussian noise added to returned log-probabilities
+   sigma 0.001: FP16 100/100  FP8 32/81  INT8 W8A16 100/100  INT8 weight-only 2/0  INT4 AWQ 100/100  BF16, FP8 KV cache 82/100
+   sigma 0.005: FP16 100/100  FP8 41/88  INT8 W8A16 100/100  INT8 weight-only 2/0  INT4 AWQ 100/100  BF16, FP8 KV cache 86/100
+   sigma 0.01: FP16 76/100  FP8 51/94  INT8 W8A16 100/100  INT8 weight-only 2/0  INT4 AWQ 100/100  BF16, FP8 KV cache 88/100
+   sigma 0.02: FP16 16/87  FP8 64/98  INT8 W8A16 100/100  INT8 weight-only 2/0  INT4 AWQ 100/100  BF16, FP8 KV cache 88/100
+   sigma 0.05: FP16 4/16  FP8 65/98  INT8 W8A16 97/100  INT8 weight-only 1/1  INT4 AWQ 100/100  BF16, FP8 KV cache 72/100
+1c. Fewer tokens per prompt
+   8 tokens: FP16 93/100  FP8 22/66  INT8 W8A16 100/100  INT8 weight-only 0/nan  INT4 AWQ 100/100  BF16, FP8 KV cache 19/90
+   16 tokens: FP16 100/100  FP8 26/76  INT8 W8A16 100/100  INT8 weight-only 1/nan  INT4 AWQ 100/100  BF16, FP8 KV cache 55/100
+   32 tokens: FP16 100/100  FP8 31/83  INT8 W8A16 100/100  INT8 weight-only 1/nan  INT4 AWQ 100/100  BF16, FP8 KV cache 77/100
+   64 tokens: FP16 100/100  FP8 31/85  INT8 W8A16 100/100  INT8 weight-only 1/0  INT4 AWQ 100/100  BF16, FP8 KV cache 81/100
+2. Mixed serving: each prompt quantized with probability f, detection at 20 / 50 prompts
+   FP16       f=0.1: 9/22  f=0.25: 40/77  f=0.5: 90/100
+   FP8        f=0.1: 3/7  f=0.25: 12/23  f=0.5: 30/69
+   INT8 W8A16 f=0.1: 14/20  f=0.25: 52/84  f=0.5: 97/100
+   INT8 weight-only f=0.1: 4/23  f=0.25: 6/21  f=0.5: 5/28
+   INT4 AWQ   f=0.1: 15/32  f=0.25: 54/93  f=0.5: 97/100
+   BF16, FP8 KV cache f=0.1: 5/10  f=0.25: 21/50  f=0.5: 69/98
+3. Attribution with a Bonferroni threshold, alpha = 1%/5 per fingerprint
+Saved /workspace/results-llama3.1-8b-l40s.tar.gz
+OK: jobs/family.sh llama3.1-8b
+Processing Files (0 / 0)      : |          |  0.00B /  0.00B            
+New Data Upload               : |          |  0.00B /  0.00B            [A
+
+  ...s-llama3.1-8b-l40s.tar.gz:   3%|▎         |  524kB / 17.6MB            [A[A
+
+  ...s-llama3.1-8b-l40s.tar.gz:   3%|▎         |  524kB / 17.6MB            [A[AProcessing Files (0 / 1)      :   3%|▎         |  524kB / 17.6MB, 50.1kB/s  
+New Data Upload               :   3%|▎         |  524kB / 17.6MB, 50.1kB/s  [A
+
+  ...s-llama3.1-8b-l40s.tar.gz:   3%|▎         |  524kB / 17.6MB            [A[A
+
+  ...s-llama3.1-8b-l40s.tar.gz:   3%|▎         |  524kB / 17.6MB            [A[A
+
+  ...s-llama3.1-8b-l40s.tar.gz:   3%|▎         |  524kB / 17.6MB            [A[A
+
+  ...s-llama3.1-8b-l40s.tar.gz:   3%|▎         |  524kB / 17.6MB            [A[A
+
+  ...s-llama3.1-8b-l40s.tar.gz:   3%|▎         |  524kB / 17.6MB            [A[A
+
+  ...s-llama3.1-8b-l40s.tar.gz:   3%|▎         |  524kB / 17.6MB            [A[A
+
+  ...s-llama3.1-8b-l40s.tar.gz:   3%|▎         |  524kB / 17.6MB            [A[A
+
+  ...s-llama3.1-8b-l40s.tar.gz:   3%|▎         |  524kB / 17.6MB            [A[A
+
+  ...s-llama3.1-8b-l40s.tar.gz:   6%|▌         | 1.05MB / 17.6MB            [A[AProcessing Files (0 / 1)      :   6%|▌         | 1.05MB / 17.6MB, 94.9kB/s  
+New Data Upload               :   6%|▌         | 1.05MB / 17.6MB, 94.9kB/s  [A
+
+  ...s-llama3.1-8b-l40s.tar.gz:  12%|█▏        | 2.10MB / 17.6MB            [A[AProcessing Files (0 / 1)      :  12%|█▏        | 2.10MB / 17.6MB,  192kB/s  
+New Data Upload               :  12%|█▏        | 2.10MB / 17.6MB,  192kB/s  [A
+
+  ...s-llama3.1-8b-l40s.tar.gz:  18%|█▊        | 3.15MB / 17.6MB            [A[AProcessing Files (0 / 1)      :  18%|█▊        | 3.15MB / 17.6MB,  287kB/s  
+New Data Upload               :  18%|█▊        | 3.15MB / 17.6MB,  287kB/s  [A
+
+  ...s-llama3.1-8b-l40s.tar.gz:  24%|██▍       | 4.19MB / 17.6MB            [A[AProcessing Files (0 / 1)      :  24%|██▍       | 4.19MB / 17.6MB,  382kB/s  
+New Data Upload               :  24%|██▍       | 4.19MB / 17.6MB,  382kB/s  [A
+
+  ...s-llama3.1-8b-l40s.tar.gz:  39%|███▉      | 6.81MB / 17.6MB            [A[AProcessing Files (0 / 1)      :  39%|███▉      | 6.81MB / 17.6MB,  620kB/s  
+New Data Upload               :  39%|███▉      | 6.81MB / 17.6MB,  620kB/s  [A
+
+  ...s-llama3.1-8b-l40s.tar.gz:  54%|█████▎    | 9.44MB / 17.6MB            [A[AProcessing Files (0 / 1)      :  54%|█████▎    | 9.44MB / 17.6MB,  856kB/s  
+New Data Upload               :  54%|█████▎    | 9.44MB / 17.6MB,  856kB/s  [A
+
+  ...s-llama3.1-8b-l40s.tar.gz:  81%|████████  | 14.2MB / 17.6MB            [A[AProcessing Files (0 / 1)      :  81%|████████  | 14.2MB / 17.6MB, 1.28MB/s  
+New Data Upload               :  81%|████████  | 14.2MB / 17.6MB, 1.28MB/s  [A
+
+  ...s-llama3.1-8b-l40s.tar.gz: 100%|█████████▉| 17.6MB / 17.6MB            [A[AProcessing Files (0 / 1)      : 100%|█████████▉| 17.6MB / 17.6MB, 1.58MB/s  
+New Data Upload               : 100%|█████████▉| 17.6MB / 17.6MB, 1.58MB/s  [A
+
+  ...s-llama3.1-8b-l40s.tar.gz: 100%|█████████▉| 17.6MB / 17.6MB            [A[A
+
+  ...s-llama3.1-8b-l40s.tar.gz: 100%|█████████▉| 17.6MB / 17.6MB            [A[A
+
+  ...s-llama3.1-8b-l40s.tar.gz: 100%|█████████▉| 17.6MB / 17.6MB            [A[A
+
+  ...s-llama3.1-8b-l40s.tar.gz: 100%|█████████▉| 17.6MB / 17.6MB            [A[A
+
+  ...s-llama3.1-8b-l40s.tar.gz: 100%|█████████▉| 17.6MB / 17.6MB            [A[A
+
+  ...s-llama3.1-8b-l40s.tar.gz: 100%|█████████▉| 17.6MB / 17.6MB            [A[A
+
+  ...s-llama3.1-8b-l40s.tar.gz: 100%|█████████▉| 17.6MB / 17.6MB            [A[A
+
+  ...s-llama3.1-8b-l40s.tar.gz: 100%|█████████▉| 17.6MB / 17.6MB            [A[A
+
+  ...s-llama3.1-8b-l40s.tar.gz: 100%|█████████▉| 17.6MB / 17.6MB            [A[A
+
+  ...s-llama3.1-8b-l40s.tar.gz: 100%|█████████▉| 17.6MB / 17.6MB            [A[A
+
+  ...s-llama3.1-8b-l40s.tar.gz: 100%|█████████▉| 17.6MB / 17.6MB            [A[A
+
+  ...s-llama3.1-8b-l40s.tar.gz: 100%|█████████▉| 17.6MB / 17.6MB            [A[A
+
+  ...s-llama3.1-8b-l40s.tar.gz: 100%|█████████▉| 17.6MB / 17.6MB            [A[A
+
+  ...s-llama3.1-8b-l40s.tar.gz: 100%|█████████▉| 17.6MB / 17.6MB            [A[A
+
+  ...s-llama3.1-8b-l40s.tar.gz: 100%|█████████▉| 17.6MB / 17.6MB            [A[A
+
+  ...s-llama3.1-8b-l40s.tar.gz: 100%|█████████▉| 17.6MB / 17.6MB            [A[A
+
+  ...s-llama3.1-8b-l40s.tar.gz: 100%|█████████▉| 17.6MB / 17.6MB            [A[A
+
+  ...s-llama3.1-8b-l40s.tar.gz: 100%|██████████| 17.6MB / 17.6MB            [A[AProcessing Files (1 / 1)      : 100%|██████████| 17.6MB / 17.6MB, 1.35MB/s  
+New Data Upload               : 100%|██████████| 17.6MB / 17.6MB, 1.35MB/s  [A
+
+
+Validating                    :           |   0%            [A[A[A
+
+
+Validating                    :           |   0%            [A[A[A
+
+  ...s-llama3.1-8b-l40s.tar.gz: 100%|██████████| 17.6MB / 17.6MB            [A[A
+
+
+Validating                    :           |   0%            [A[A[A
+
+  ...s-llama3.1-8b-l40s.tar.gz: 100%|██████████| 17.6MB / 17.6MB            [A[A
+
+
+Validating                    :           |   0%            [A[A[A
+
+  ...s-llama3.1-8b-l40s.tar.gz: 100%|██████████| 17.6MB / 17.6MB            [A[A
+
+
+Validating                    : ██████████| 100%            [A[A[A
+
+  ...s-llama3.1-8b-l40s.tar.gz: 100%|██████████| 17.6MB / 17.6MB            [A[A
+
+
+Validating                    : ██████████| 100%            [A[A[A
+
+  ...s-llama3.1-8b-l40s.tar.gz: 100%|██████████| 17.6MB / 17.6MB            [A[A
+
+
+Validating                    : ██████████| 100%            [A[A[AProcessing Files (1 / 1)      : 100%|██████████| 17.6MB / 17.6MB, 1.29MB/s  
+New Data Upload               : 100%|██████████| 17.6MB / 17.6MB, 1.29MB/s  
+Validating                    : ██████████| 100%            
+  ...s-llama3.1-8b-l40s.tar.gz: 100%|██████████| 17.6MB / 17.6MB            
+uploaded results-llama3.1-8b-l40s.tar.gz to huggingface.co/datasets/pthugg/quantprint-results
+Processing Files (0 / 0)      : |          |  0.00B /  0.00B            
+New Data Upload               : |          |  0.00B /  0.00B            [A
+
+  /workspace/logs.tar.gz      : 100%|██████████|  155kB /  155kB            [A[A
+
+  /workspace/logs.tar.gz      : 100%|██████████|  155kB /  155kB            [A[AProcessing Files (1 / 1)      : 100%|██████████|  155kB /  155kB, 14.8kB/s  
+New Data Upload               : 100%|██████████|  155kB /  155kB, 14.8kB/s  [A
+
+  /workspace/logs.tar.gz      : 100%|██████████|  155kB /  155kB            [A[A
+
+  /workspace/logs.tar.gz      : 100%|██████████|  155kB /  155kB            [A[A
+
+  /workspace/logs.tar.gz      : 100%|██████████|  155kB /  155kB            [A[A
+
+  /workspace/logs.tar.gz      : 100%|██████████|  155kB /  155kB            [A[A
+
+  /workspace/logs.tar.gz      : 100%|██████████|  155kB /  155kB            [A[A
+
+  /workspace/logs.tar.gz      : 100%|██████████|  155kB /  155kB            [A[A
+
+  /workspace/logs.tar.gz      : 100%|██████████|  155kB /  155kB            [A[A
+
+  /workspace/logs.tar.gz      : 100%|██████████|  155kB /  155kB            [A[A
+
+  /workspace/logs.tar.gz      : 100%|██████████|  155kB /  155kB            [A[A
+
+  /workspace/logs.tar.gz      : 100%|██████████|  155kB /  155kB            [A[A
+
+  /workspace/logs.tar.gz      : 100%|██████████|  155kB /  155kB            [A[A
+
+  /workspace/logs.tar.gz      : 100%|██████████|  155kB /  155kB            [A[A
+
+  /workspace/logs.tar.gz      : 100%|██████████|  155kB /  155kB            [A[A
+
+
+Validating                    :           |   0%            [A[A[A
+
+
+Validating                    :           |   0%            [A[A[A
+
+  /workspace/logs.tar.gz      : 100%|██████████|  155kB /  155kB            [A[A
+
+
+Validating                    :           |   0%            [A[A[A
+
+  /workspace/logs.tar.gz      : 100%|██████████|  155kB /  155kB            [A[A
+
+
+Validating                    :           |   0%            [A[A[A
+
+  /workspace/logs.tar.gz      : 100%|██████████|  155kB /  155kB            [A[A
+
+
+Validating                    : ██████████| 100%            [A[A[A
+
+  /workspace/logs.tar.gz      : 100%|██████████|  155kB /  155kB            [A[A
+
+
+Validating                    : ██████████| 100%            [A[A[A
+
+  /workspace/logs.tar.gz      : 100%|██████████|  155kB /  155kB            [A[A
+
+
+Validating                    : ██████████| 100%            [A[A[AProcessing Files (1 / 1)      : 100%|██████████|  155kB /  155kB, 12.6kB/s  
+New Data Upload               : 100%|██████████|  155kB /  155kB, 12.6kB/s  
+Validating                    : ██████████| 100%            
+  /workspace/logs.tar.gz      : 100%|██████████|  155kB /  155kB            
+uploaded logs.tar.gz to huggingface.co/datasets/pthugg/quantprint-results
+cleared model cache
+
+=================== jobs/family.sh mistral-7b ===================
+OK       bf16        mistralai/Mistral-7B-Instruct-v0.3
+OK       fp16        mistralai/Mistral-7B-Instruct-v0.3
+OK       fp8         mistralai/Mistral-7B-Instruct-v0.3
+OK       int8-wo     mistralai/Mistral-7B-Instruct-v0.3
+OK       int4-w4a16  RedHatAI/Mistral-7B-Instruct-v0.3-GPTQ-4bit
+OK       kv-fp8      mistralai/Mistral-7B-Instruct-v0.3
+
+READY: bf16,fp16,fp8,int8-wo,int4-w4a16,kv-fp8
+bf16 already collected
+fp16 already collected
+fp8 already collected
+int8-wo already collected
+int4-w4a16 batch 1 repeat 0: 120 probes in 49 s
+int4-w4a16 batch 1 repeat 1: 120 probes in 49 s
+int4-w4a16 batch 1 repeat 2: 120 probes in 49 s
+int4-w4a16 batch 64 repeat 0: 120 probes in 11 s
+int4-w4a16 batch 64 repeat 1: 120 probes in 10 s
+int4-w4a16 batch 64 repeat 2: 120 probes in 10 s
+wrote /root/quantprint-experiments/data-mistral-7b-l40s/int4-w4a16.jsonl
+kv-fp8 already collected
+## RQ1: shift from each precision against the noise floor
+
+| Comparison | Mean abs shift, nats | AUC against noise |
+|---|---|---|
+| Same precision, repeat at batch 1 | 0.00000 | --- |
+| Same precision, batch 1 vs 8 | 0.00573 | --- |
+| Same precision, batch 1 vs 64 | 0.00608 | --- |
+| BF16 vs FP16 (control) | 0.00607 | 0.649 |
+| BF16 vs FP8 | 0.03103 | 0.989 |
+| BF16 vs INT8 weight-only | 0.00590 | 0.623 |
+| BF16 vs BF16, FP8 KV cache | 0.01800 | 0.967 |
+| BF16 vs INT4 W4A16 | nan | nan |
+
+## Systematic or random: agreement of per-token shifts across two runs at different batch sizes, the fair test
+## Direction detector: correlation with each precision's fingerprint, power at 1% false positives
+
+| Precision | Mean score, same precision | Mean score, BF16 noise | 5 prompts | 10 prompts | 20 prompts | 50 prompts |
+|---|---|---|---|---|---|---|
+| FP16 | 0.985 | 0.562 | 100% | 100% | 100% | 100% |
+| FP8 | 0.538 | 0.038 | 75% | 95% | 100% | 100% |
+| INT8 weight-only | 0.465 | 0.436 | 2% | 2% | 4% | 5% |
+| BF16, FP8 KV cache | 0.720 | 0.159 | 92% | 100% | 100% | 100% |
+
+## RQ2: attribution accuracy on a held-out batch size
+bf16       arithmetic BF16                             batch-64 vs own batch-1, mean |shift| 0.00608 nats over 20,235 tokens
+fp16       arithmetic FP16                             batch-64 vs own batch-1, mean |shift| 0.00087 nats over 22,179 tokens
+fp8        arithmetic FP8 dynamic, BF16 activations    batch-64 vs own batch-1, mean |shift| 0.02759 nats over 12,149 tokens
+int8-wo    arithmetic BF16, INT8 weights               batch-64 vs own batch-1, mean |shift| 0.00599 nats over 20,260 tokens
+kv-fp8     arithmetic BF16, FP8 KV cache               batch-64 vs own batch-1, mean |shift| 0.01306 nats over 17,249 tokens
+int4-w4a16 arithmetic FP16, INT4 weights               batch-64 vs own batch-1, mean |shift| 0.00087 nats over 22,784 tokens
+
+ratio BF16 / FP16 batch effect: 7.0x
+Traceback (most recent call last):
+  File "/root/quantprint-experiments/robustness.py", line 79, in <module>
+    tau = sorted(statistics.mean(rng.sample(neg, n)) for _ in range(TRIALS))[int((1 - ALPHA) * TRIALS) - 1]
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/root/quantprint-experiments/robustness.py", line 79, in <genexpr>
+    tau = sorted(statistics.mean(rng.sample(neg, n)) for _ in range(TRIALS))[int((1 - ALPHA) * TRIALS) - 1]
+                                 ^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/random.py", line 430, in sample
+    raise ValueError("Sample larger than population or is negative")
+ValueError: Sample larger than population or is negative
+1a. Rounding returned log-probabilities, detection at 5 / 20 prompts
+   4 decimals: FP16 100/100  FP8 81/100  INT8 weight-only 1/2  BF16, FP8 KV cache 94/100  INT4 W4A16 nan/nan
+   3 decimals: FP16 100/100  FP8 80/100  INT8 weight-only 1/2  BF16, FP8 KV cache 94/100  INT4 W4A16 nan/nan
+   2 decimals: FP16 100/100  FP8 82/100  INT8 weight-only 1/3  BF16, FP8 KV cache 94/100  INT4 W4A16 nan/nan
+   1 decimals: FP16 22/80  FP8 92/100  INT8 weight-only 1/1  BF16, FP8 KV cache 94/100  INT4 W4A16 nan/nan
+1b. Gaussian noise added to returned log-probabilities
+   sigma 0.001: FP16 100/100  FP8 78/100  INT8 weight-only 1/2  BF16, FP8 KV cache 94/100  INT4 W4A16 nan/nan
+   sigma 0.005: FP16 100/100  FP8 79/100  INT8 weight-only 1/3  BF16, FP8 KV cache 95/100  INT4 W4A16 nan/nan
+   sigma 0.01: FP16 94/100  FP8 82/100  INT8 weight-only 2/4  BF16, FP8 KV cache 97/100  INT4 W4A16 nan/nan
+   sigma 0.02: FP16 26/95  FP8 86/100  INT8 weight-only 3/3  BF16, FP8 KV cache 97/100  INT4 W4A16 nan/nan
+   sigma 0.05: FP16 2/18  FP8 83/100  INT8 weight-only 3/1  BF16, FP8 KV cache 91/100  INT4 W4A16 nan/nan
+1c. Fewer tokens per prompt
+   8 tokens: FP16 100/100  FP8 37/95  INT8 weight-only 1/1  BF16, FP8 KV cache 63/100  INT4 W4A16 nan/nan
+   16 tokens: FP16 100/100  FP8 61/99  INT8 weight-only 1/1  BF16, FP8 KV cache 79/100  INT4 W4A16 nan/nan
+   32 tokens: FP16 100/100  FP8 75/100  INT8 weight-only 2/1  BF16, FP8 KV cache 91/100  INT4 W4A16 nan/nan
+   64 tokens: FP16 100/100  FP8 81/100  INT8 weight-only 1/2  BF16, FP8 KV cache 94/100  INT4 W4A16 nan/nan
+2. Mixed serving: each prompt quantized with probability f, detection at 20 / 50 prompts
+   FP16       f=0.1: 12/23  f=0.25: 50/91  f=0.5: 97/100
+   FP8        f=0.1: 7/13  f=0.25: 28/54  f=0.5: 71/97
+   INT8 weight-only f=0.1: 1/3  f=0.25: 2/2  f=0.5: 2/4
+   BF16, FP8 KV cache f=0.1: 7/11  f=0.25: 28/62  f=0.5: 80/99
+Saved /workspace/results-mistral-7b-l40s.tar.gz
+OK: jobs/family.sh mistral-7b
+Processing Files (0 / 0)      : |          |  0.00B /  0.00B            
+New Data Upload               : |          |  0.00B /  0.00B            [A
+
+  ...ts-mistral-7b-l40s.tar.gz:   3%|▎         |  524kB / 17.6MB            [A[A
+
+  ...ts-mistral-7b-l40s.tar.gz:   3%|▎         |  524kB / 17.6MB            [A[AProcessing Files (0 / 1)      :   3%|▎         |  524kB / 17.6MB, 50.1kB/s  
+New Data Upload               :   3%|▎         |  524kB / 17.6MB, 50.1kB/s  [A
+
+  ...ts-mistral-7b-l40s.tar.gz:   3%|▎         |  524kB / 17.6MB            [A[A
+
+  ...ts-mistral-7b-l40s.tar.gz:   3%|▎         |  524kB / 17.6MB            [A[A
+
+  ...ts-mistral-7b-l40s.tar.gz:   3%|▎         |  524kB / 17.6MB            [A[A
+
+  ...ts-mistral-7b-l40s.tar.gz:   3%|▎         |  524kB / 17.6MB            [A[A
+
+  ...ts-mistral-7b-l40s.tar.gz:   3%|▎         |  524kB / 17.6MB            [A[A
+
+  ...ts-mistral-7b-l40s.tar.gz:   3%|▎         |  524kB / 17.6MB            [A[A
+
+  ...ts-mistral-7b-l40s.tar.gz:   3%|▎         |  524kB / 17.6MB            [A[A
+
+  ...ts-mistral-7b-l40s.tar.gz:   3%|▎         |  524kB / 17.6MB            [A[A
+
+  ...ts-mistral-7b-l40s.tar.gz:   6%|▌         | 1.05MB / 17.6MB            [A[AProcessing Files (0 / 1)      :   6%|▌         | 1.05MB / 17.6MB, 94.9kB/s  
+New Data Upload               :   6%|▌         | 1.05MB / 17.6MB, 94.9kB/s  [A
+
+  ...ts-mistral-7b-l40s.tar.gz:   6%|▌         | 1.05MB / 17.6MB            [A[A
+
+  ...ts-mistral-7b-l40s.tar.gz:   6%|▌         | 1.05MB / 17.6MB            [A[A
+
+  ...ts-mistral-7b-l40s.tar.gz:   6%|▌         | 1.05MB / 17.6MB            [A[A
+
+  ...ts-mistral-7b-l40s.tar.gz:   9%|▉         | 1.57MB / 17.6MB            [A[AProcessing Files (0 / 1)      :   9%|▉         | 1.57MB / 17.6MB,  140kB/s  
+New Data Upload               :   9%|▉         | 1.57MB / 17.6MB,  140kB/s  [A
+
+  ...ts-mistral-7b-l40s.tar.gz:  15%|█▍        | 2.62MB / 17.6MB            [A[AProcessing Files (0 / 1)      :  15%|█▍        | 2.62MB / 17.6MB,  235kB/s  
+New Data Upload               :  15%|█▍        | 2.62MB / 17.6MB,  235kB/s  [A
+
+  ...ts-mistral-7b-l40s.tar.gz:  15%|█▍        | 2.62MB / 17.6MB            [A[A
+
+  ...ts-mistral-7b-l40s.tar.gz:  24%|██▍       | 4.19MB / 17.6MB            [A[AProcessing Files (0 / 1)      :  24%|██▍       | 4.19MB / 17.6MB,  375kB/s  
+New Data Upload               :  24%|██▍       | 4.19MB / 17.6MB,  375kB/s  [A
+
+  ...ts-mistral-7b-l40s.tar.gz:  36%|███▌      | 6.29MB / 17.6MB            [A[AProcessing Files (0 / 1)      :  36%|███▌      | 6.29MB / 17.6MB,  564kB/s  
+New Data Upload               :  36%|███▌      | 6.29MB / 17.6MB,  564kB/s  [A
+
+  ...ts-mistral-7b-l40s.tar.gz:  54%|█████▎    | 9.44MB / 17.6MB            [A[AProcessing Files (0 / 1)      :  54%|█████▎    | 9.44MB / 17.6MB,  846kB/s  
+New Data Upload               :  54%|█████▎    | 9.44MB / 17.6MB,  846kB/s  [A
+
+  ...ts-mistral-7b-l40s.tar.gz:  78%|███████▊  | 13.6MB / 17.6MB            [A[AProcessing Files (0 / 1)      :  78%|███████▊  | 13.6MB / 17.6MB, 1.22MB/s  
+New Data Upload               :  78%|███████▊  | 13.6MB / 17.6MB, 1.22MB/s  [A
+
+  ...ts-mistral-7b-l40s.tar.gz: 100%|█████████▉| 17.6MB / 17.6MB            [A[AProcessing Files (0 / 1)      : 100%|█████████▉| 17.6MB / 17.6MB, 1.57MB/s  
+New Data Upload               : 100%|█████████▉| 17.6MB / 17.6MB, 1.57MB/s  [A
+
+  ...ts-mistral-7b-l40s.tar.gz: 100%|█████████▉| 17.6MB / 17.6MB            [A[A
+
+  ...ts-mistral-7b-l40s.tar.gz: 100%|█████████▉| 17.6MB / 17.6MB            [A[A
+
+  ...ts-mistral-7b-l40s.tar.gz: 100%|█████████▉| 17.6MB / 17.6MB            [A[A
+
+  ...ts-mistral-7b-l40s.tar.gz: 100%|█████████▉| 17.6MB / 17.6MB            [A[A
+
+  ...ts-mistral-7b-l40s.tar.gz: 100%|█████████▉| 17.6MB / 17.6MB            [A[A
+
+  ...ts-mistral-7b-l40s.tar.gz: 100%|█████████▉| 17.6MB / 17.6MB            [A[A
+
+  ...ts-mistral-7b-l40s.tar.gz: 100%|█████████▉| 17.6MB / 17.6MB            [A[A
+
+  ...ts-mistral-7b-l40s.tar.gz: 100%|█████████▉| 17.6MB / 17.6MB            [A[A
+
+  ...ts-mistral-7b-l40s.tar.gz: 100%|█████████▉| 17.6MB / 17.6MB            [A[A
+
+  ...ts-mistral-7b-l40s.tar.gz: 100%|█████████▉| 17.6MB / 17.6MB            [A[A
+
+  ...ts-mistral-7b-l40s.tar.gz: 100%|█████████▉| 17.6MB / 17.6MB            [A[A
+
+  ...ts-mistral-7b-l40s.tar.gz: 100%|█████████▉| 17.6MB / 17.6MB            [A[A
+
+  ...ts-mistral-7b-l40s.tar.gz: 100%|█████████▉| 17.6MB / 17.6MB            [A[A
+
+  ...ts-mistral-7b-l40s.tar.gz: 100%|█████████▉| 17.6MB / 17.6MB            [A[A
+
+  ...ts-mistral-7b-l40s.tar.gz: 100%|█████████▉| 17.6MB / 17.6MB            [A[A
+
+  ...ts-mistral-7b-l40s.tar.gz: 100%|█████████▉| 17.6MB / 17.6MB            [A[A
+
+  ...ts-mistral-7b-l40s.tar.gz: 100%|█████████▉| 17.6MB / 17.6MB            [A[A
+
+  ...ts-mistral-7b-l40s.tar.gz: 100%|█████████▉| 17.6MB / 17.6MB            [A[A
+
+  ...ts-mistral-7b-l40s.tar.gz: 100%|█████████▉| 17.6MB / 17.6MB            [A[A
+
+  ...ts-mistral-7b-l40s.tar.gz: 100%|█████████▉| 17.6MB / 17.6MB            [A[A
+
+  ...ts-mistral-7b-l40s.tar.gz: 100%|█████████▉| 17.6MB / 17.6MB            [A[A
+
+  ...ts-mistral-7b-l40s.tar.gz: 100%|█████████▉| 17.6MB / 17.6MB            [A[A
+
+  ...ts-mistral-7b-l40s.tar.gz: 100%|█████████▉| 17.6MB / 17.6MB            [A[A
+
+  ...ts-mistral-7b-l40s.tar.gz: 100%|█████████▉| 17.6MB / 17.6MB            [A[A
+
+  ...ts-mistral-7b-l40s.tar.gz: 100%|█████████▉| 17.6MB / 17.6MB            [A[A
+
+  ...ts-mistral-7b-l40s.tar.gz: 100%|██████████| 17.6MB / 17.6MB            [A[AProcessing Files (1 / 1)      : 100%|██████████| 17.6MB / 17.6MB, 1.24MB/s  
+New Data Upload               : 100%|██████████| 17.6MB / 17.6MB, 1.24MB/s  [A
+
+
+Validating                    :           |   0%            [A[A[A
+
+
+Validating                    :           |   0%            [A[A[A
+
+  ...ts-mistral-7b-l40s.tar.gz: 100%|██████████| 17.6MB / 17.6MB            [A[A
+
+
+Validating                    :           |   0%            [A[A[A
+
+  ...ts-mistral-7b-l40s.tar.gz: 100%|██████████| 17.6MB / 17.6MB            [A[A
+
+
+Validating                    :           |   0%            [A[A[A
+
+  ...ts-mistral-7b-l40s.tar.gz: 100%|██████████| 17.6MB / 17.6MB            [A[A
+
+
+Validating                    :           |   0%            [A[A[A
+
+  ...ts-mistral-7b-l40s.tar.gz: 100%|██████████| 17.6MB / 17.6MB            [A[A
+
+
+Validating                    : ██████████| 100%            [A[A[A
+
+  ...ts-mistral-7b-l40s.tar.gz: 100%|██████████| 17.6MB / 17.6MB            [A[A
+
+
+Validating                    : ██████████| 100%            [A[A[A
+
+  ...ts-mistral-7b-l40s.tar.gz: 100%|██████████| 17.6MB / 17.6MB            [A[A
+
+
+Validating                    : ██████████| 100%            [A[A[A
+
+  ...ts-mistral-7b-l40s.tar.gz: 100%|██████████| 17.6MB / 17.6MB            [A[A
+
+
+Validating                    : ██████████| 100%            [A[A[A
+
+  ...ts-mistral-7b-l40s.tar.gz: 100%|██████████| 17.6MB / 17.6MB            [A[A
+
+
+Validating                    : ██████████| 100%            [A[A[A
+
+  ...ts-mistral-7b-l40s.tar.gz: 100%|██████████| 17.6MB / 17.6MB            [A[A
+
+
+Validating                    : ██████████| 100%            [A[A[A
+
+  ...ts-mistral-7b-l40s.tar.gz: 100%|██████████| 17.6MB / 17.6MB            [A[A
+
+
+Validating                    : ██████████| 100%            [A[A[AProcessing Files (1 / 1)      : 100%|██████████| 17.6MB / 17.6MB, 1.15MB/s  
+New Data Upload               : 100%|██████████| 17.6MB / 17.6MB, 1.15MB/s  
+Validating                    : ██████████| 100%            
+  ...ts-mistral-7b-l40s.tar.gz: 100%|██████████| 17.6MB / 17.6MB            
+uploaded results-mistral-7b-l40s.tar.gz to huggingface.co/datasets/pthugg/quantprint-results
+Processing Files (0 / 0)      : |          |  0.00B /  0.00B            
+New Data Upload               : |          |  0.00B /  0.00B            [A
+
+  /workspace/logs.tar.gz      : 100%|██████████|  156kB /  156kB            [A[A
+
+  /workspace/logs.tar.gz      : 100%|██████████|  156kB /  156kB            [A[AProcessing Files (1 / 1)      : 100%|██████████|  156kB /  156kB, 14.9kB/s  
+New Data Upload               : 100%|██████████|  156kB /  156kB, 14.9kB/s  [A
+
+  /workspace/logs.tar.gz      : 100%|██████████|  156kB /  156kB            [A[A
+
+  /workspace/logs.tar.gz      : 100%|██████████|  156kB /  156kB            [A[A
+
+  /workspace/logs.tar.gz      : 100%|██████████|  156kB /  156kB            [A[A
+
+  /workspace/logs.tar.gz      : 100%|██████████|  156kB /  156kB            [A[A
+
+  /workspace/logs.tar.gz      : 100%|██████████|  156kB /  156kB            [A[A
+
+  /workspace/logs.tar.gz      : 100%|██████████|  156kB /  156kB            [A[A
+
+  /workspace/logs.tar.gz      : 100%|██████████|  156kB /  156kB            [A[A
+
+  /workspace/logs.tar.gz      : 100%|██████████|  156kB /  156kB            [A[A
+
+  /workspace/logs.tar.gz      : 100%|██████████|  156kB /  156kB            [A[A
+
+  /workspace/logs.tar.gz      : 100%|██████████|  156kB /  156kB            [A[A
+
+  /workspace/logs.tar.gz      : 100%|██████████|  156kB /  156kB            [A[A
+
+  /workspace/logs.tar.gz      : 100%|██████████|  156kB /  156kB            [A[A
+
+  /workspace/logs.tar.gz      : 100%|██████████|  156kB /  156kB            [A[A
+
+  /workspace/logs.tar.gz      : 100%|██████████|  156kB /  156kB            [A[A
+
+
+Validating                    :           |   0%            [A[A[A
+
+
+Validating                    :           |   0%            [A[A[A
+
+  /workspace/logs.tar.gz      : 100%|██████████|  156kB /  156kB            [A[A
+
+
+Validating                    :           |   0%            [A[A[A
+
+  /workspace/logs.tar.gz      : 100%|██████████|  156kB /  156kB            [A[A
+
+
+Validating                    :           |   0%            [A[A[A
+
+  /workspace/logs.tar.gz      : 100%|██████████|  156kB /  156kB            [A[A
+
+
+Validating                    : ██████████| 100%            [A[A[A
+
+  /workspace/logs.tar.gz      : 100%|██████████|  156kB /  156kB            [A[A
+
+
+Validating                    : ██████████| 100%            [A[A[A
+
+  /workspace/logs.tar.gz      : 100%|██████████|  156kB /  156kB            [A[A
+
+
+Validating                    : ██████████| 100%            [A[A[AProcessing Files (1 / 1)      : 100%|██████████|  156kB /  156kB, 12.5kB/s  
+New Data Upload               : 100%|██████████|  156kB /  156kB, 12.5kB/s  
+Validating                    : ██████████| 100%            
+  /workspace/logs.tar.gz      : 100%|██████████|  156kB /  156kB            
+uploaded logs.tar.gz to huggingface.co/datasets/pthugg/quantprint-results
+cleared model cache

@@ -2,9 +2,9 @@ OK       bf16        meta-llama/Meta-Llama-3.1-8B-Instruct  (gated, access works
 OK       fp16        meta-llama/Meta-Llama-3.1-8B-Instruct  (gated, access works)
 OK       fp8         meta-llama/Meta-Llama-3.1-8B-Instruct  (gated, access works)
 OK       int8-w8a16  RedHatAI/Meta-Llama-3.1-8B-Instruct-quantized.w8a16
-OK       int4-gptq   hugging-quants/Meta-Llama-3.1-8B-Instruct-GPTQ-INT4
+OK       int4-w4a16  RedHatAI/Meta-Llama-3.1-8B-Instruct-quantized.w4a16
 OK       int4-awq    hugging-quants/Meta-Llama-3.1-8B-Instruct-AWQ-INT4
 OK       int8-wo     meta-llama/Meta-Llama-3.1-8B-Instruct  (gated, access works)
 OK       kv-fp8      meta-llama/Meta-Llama-3.1-8B-Instruct  (gated, access works)
 
-READY: bf16,fp16,fp8,int8-w8a16,int4-gptq,int4-awq,int8-wo,kv-fp8
+READY: bf16,fp16,fp8,int8-w8a16,int4-w4a16,int4-awq,int8-wo,kv-fp8

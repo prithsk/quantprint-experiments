@@ -1,4 +1,4 @@
-# QuantPrint results: 33 runs, 120 probe prompts
+# QuantPrint results: 39 runs, 120 probe prompts
 
 ## RQ1: shift from each precision against the noise floor
 
@@ -11,6 +11,7 @@
 | BF16 vs FP8 | 0.03103 | 0.989 |
 | BF16 vs INT8 weight-only | 0.00590 | 0.623 |
 | BF16 vs BF16, FP8 KV cache | 0.01800 | 0.967 |
+| BF16 vs INT4 W4A16 | nan | nan |
 
 ## Systematic or random: agreement of per-token shifts across two runs at different batch sizes, the fair test
 
@@ -21,6 +22,7 @@
 | FP8 | batch 1 rep 2 vs batch 64 rep 0 | 71.4% | 0.596 | 2,820 |
 | INT8 weight-only | batch 1 rep 2 vs batch 64 rep 0 | 66.2% | 0.504 | 4,735 |
 | BF16, FP8 KV cache | batch 1 rep 2 vs batch 64 rep 0 | 78.0% | 0.762 | 3,847 |
+| INT4 W4A16 | batch 1 rep 2 vs batch 64 rep 0 | no shift | no shift | 0 |
 
 ## Systematic or random: agreement of per-token shifts across two runs at the same batch size
 
@@ -31,6 +33,7 @@
 | FP8 | batch 64 rep 0 vs batch 64 rep 1 | 97.0% | 0.961 | 3,426 |
 | INT8 weight-only | batch 64 rep 0 vs batch 64 rep 1 | 80.9% | 0.697 | 5,161 |
 | BF16, FP8 KV cache | batch 64 rep 0 vs batch 64 rep 1 | 88.0% | 0.841 | 4,255 |
+| INT4 W4A16 | batch 64 rep 0 vs batch 64 rep 1 | no shift | no shift | 0 |
 
 ## Detection power at a 1% false positive rate, by number of probe prompts
 
