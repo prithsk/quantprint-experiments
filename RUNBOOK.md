@@ -246,3 +246,12 @@ A pod that stops, for example when the balance runs out, loses its whole disk. T
    stopped pod loses at most the family in progress. Create the token under Settings, Access Tokens, and choose
    **Write**. Watch the log for `uploaded results-...` lines to confirm it works. On your laptop,
    `python download_results.py` downloads and unpacks every uploaded file into the repo.
+
+## 13. Checks before any number goes in the paper
+
+1. `python check_noop.py` must print `no silent no-op setups`. A setup whose log-probabilities equal BF16 means vLLM
+   accepted a quantization option and skipped it; rename its jsonl to `.noop` so every script leaves it out.
+2. `python test_new.py` and `python test_pipeline.py` must both end with `all tests passed`. They copy `results/` aside
+   first and put it back on exit (testguard.py), so running them never wipes real results.
+3. Regenerate the tables: `analyze.py --data <folder>`, `magnitude_thresholds.py --data <folder>`,
+   `mechanism.py --data <folder>`, `robustness.py --data <folder>`, `families_summary.py` and `investigate.py`.

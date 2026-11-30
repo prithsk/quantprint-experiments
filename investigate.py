@@ -4,7 +4,7 @@
 3. RUT calibrated on its own BF16 trials, so its false positive rate is exactly alpha."""
 import glob, json, random, statistics, sys
 import numpy as np
-sys.path.insert(0, "/tmp/qp")
+import pathlib; sys.path.insert(0, str(pathlib.Path(__file__).parent))
 import analyze as A, families
 from other_setup import corr_scores, tau
 runs = A.load(sorted(glob.glob("data-nocache/*.jsonl"))); ref = runs[A.REF]
@@ -35,8 +35,8 @@ for held in setups:
     if det: print(f"   {'':16s} detection at 5 prompts: " + ", ".join(det))
 print("\n3. RUT with its threshold calibrated on its own BF16 trials")
 from scipy.stats import cramervonmises
-for fam in ("qwen2.5-7b", "mistral-7b"):
-    rows = [json.loads(l) for l in open(f"data-rut-{fam}/scores.jsonl")]
+for fam, folder in (("qwen2.5-7b", "data-rut-qwen2.5-7b"), ("mistral-7b, A100", "data-rut-mistral-7b"), ("mistral-7b, L40S", "data-rut-mistral-7b-l40s")):
+    rows = [json.loads(l) for l in open(f"{folder}/scores.jsonl")]
     refsc = {}; tg = {}
     for r in rows:
         if r["role"] == "reference": refsc.setdefault(r["pid"], []).append(r["logrank"])

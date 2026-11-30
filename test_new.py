@@ -3,6 +3,7 @@ import contextlib, io, json, pathlib, random, shutil, sys, types
 import numpy as np
 ROOT = pathlib.Path(__file__).parent
 sys.path.insert(0, str(ROOT))
+import testguard  # keeps the real results/ folder safe
 src = (ROOT / "test_pipeline.py").read_text()
 ns = {"__file__": str(ROOT / "test_pipeline.py"), "__name__": "gen"}
 with contextlib.redirect_stdout(io.StringIO()):

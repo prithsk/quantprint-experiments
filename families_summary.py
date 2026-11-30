@@ -8,7 +8,8 @@ ROOT = pathlib.Path(__file__).parent
 sys.path.insert(0, str(ROOT)); import analyze as A
 from other_setup import corr_scores, tau
 out = {}
-for name, d in (("Qwen2.5-7B", "data-nocache"), ("Muse Glimmer 30B", "data-muse-glimmer-30b"), ("Mistral 7B", "data-mistral-7b")):
+for name, d in (("Qwen2.5-7B", "data-nocache"), ("Muse Glimmer 30B", "data-muse-glimmer-30b"), ("Mistral 7B", "data-mistral-7b"),
+                ("Qwen2.5-14B, L40S", "data-qwen2.5-14b-l40s"), ("Llama 3.1 8B, L40S", "data-llama3.1-8b-l40s"), ("Mistral 7B, L40S", "data-mistral-7b-l40s")):
     runs = A.load(sorted(glob.glob(str(ROOT / d / "*.jsonl")))); ref = runs[A.REF]
     noise = [k for k in runs if k[0] == "bf16" and k != A.REF and k[1] != 1]
     negS = [s for k in noise for s in A.per_prompt_S(runs[k], ref).values()]

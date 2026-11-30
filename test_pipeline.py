@@ -5,6 +5,7 @@ import json, pathlib, random, shutil, sys
 import numpy as np
 ROOT = pathlib.Path(__file__).parent
 sys.argv = [sys.argv[0]]
+sys.path.insert(0, str(ROOT)); import testguard  # keeps the real results/ folder safe
 import analyze
 
 P, T, K = 80, 40, 5

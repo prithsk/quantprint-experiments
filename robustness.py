@@ -16,6 +16,13 @@ HW = sys.argv[sys.argv.index("--hw") + 1] if "--hw" in sys.argv else ("data-h100
 
 runs = A.load(sorted(glob.glob(str(ROOT / DATA / "*.jsonl")))); ref = runs[A.REF]
 CFGS = [c for c in families.ORDER if c != "bf16" and (c, 1, 0) in runs]
+# A fingerprint that shares no prefix with the reference, for example a checkpoint that ships another tokenizer or chat
+# template, cannot be scored, so leave it out and say so.
+def _scorable(c):
+    return sum(len(A.compare(r, ref[p])[0]) >= 5 for p, r in runs[(c, 1, 0)].items() if p in ref)
+for c in [c for c in CFGS if _scorable(c) < 10]:
+    print(f"leaving out {families.NAMES.get(c, c)}: its fingerprint matches the reference's first tokens on {_scorable(c)} prompts")
+CFGS = [c for c in CFGS if _scorable(c) >= 10]
 NAMES = families.NAMES
 FP = {c: runs[(c, 1, 0)] for c in CFGS}
 NOISE = [k for k in runs if k[0] == "bf16" and k != A.REF and k[1] != 1]
@@ -83,7 +90,7 @@ for c in CFGS:
     out["mixed"][c] = row
     print(f"   {NAMES[c]:10s} " + "  ".join(f"f={f}: {v[0]:.0f}/{v[1]:.0f}" for f, v in row.items()))
 
-print("3. Attribution with a Bonferroni threshold, alpha = 1%/5 per fingerprint")
+print(f"3. Attribution with a Bonferroni threshold, alpha = 1%/{len(CFGS)} per fingerprint")
 score = {}
 hw = {("h100",) + k[1:]: v for k, v in A.load([str(ROOT / HW / "bf16.jsonl")]).items() if k[0] == "bf16"} if HW and (ROOT / HW / "bf16.jsonl").exists() else {}
 allruns = {**runs, **hw}
@@ -92,8 +99,8 @@ for k, _ in tests:
     for c in CFGS: score[(k, c)] = corr_scores(allruns[k], FP[c])
 for k in NOISE:
     for c in CFGS: score[(k, c)] = corr_scores(runs[k], FP[c])
-out["bonferroni"] = {}
-for alpha_each in (ALPHA, ALPHA / 5):
+out["bonferroni"] = {}; short = {}
+for alpha_each in (ALPHA, ALPHA / len(CFGS)):
     accs = {}
     for n in (5, 20, 50):
         rng = random.Random(n); conf = {}
@@ -105,8 +112,10 @@ for alpha_each in (ALPHA, ALPHA / 5):
             tk = {c: tau(c, [x for x in NOISE if x != k]) for c in CFGS} if truth == "bf16" else base
             pids = [p for p in score[(k, CFGS[0])] if all(p in score[(k, c)] for c in CFGS)]
             want = "bf16" if truth.startswith("bf16") else truth; ok = 0
+            short.setdefault(n, set()).update([k] if len(pids) < n else [])
             for _ in range(200):
-                pick = rng.sample(pids, n); m = {c: statistics.mean(score[(k, c)][p] for p in pick) for c in CFGS}
+                # Fewer prompts than n that every fingerprint can score: draw with replacement and report it below.
+                pick = rng.sample(pids, n) if len(pids) >= n else rng.choices(pids, k=n); m = {c: statistics.mean(score[(k, c)][p] for p in pick) for c in CFGS}
                 over = [c for c in CFGS if m[c] > tk[c]]; got = max(over, key=lambda c: m[c]) if over else "bf16"
                 ok += got == want
             conf.setdefault(truth, []).append(ok / 200)
@@ -115,6 +124,9 @@ for alpha_each in (ALPHA, ALPHA / 5):
     print(f"   alpha per fingerprint {alpha_each:.3f}:")
     for n, a in accs.items():
         print(f"      n={n}: " + "  ".join(f"{t} {v:.1f}%" for t, v in a.items()))
+    for n, ks in sorted(short.items()):
+        if ks:
+            print(f"      n={n}: {len(ks)} run(s) had fewer than {n} prompts that every fingerprint scores, drawn with replacement")
 
 print("4a. Bootstrap 95% intervals for detection at 5 prompts, resampling prompts")
 rng = random.Random(11); out["ci"] = {}
