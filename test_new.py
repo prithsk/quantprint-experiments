@@ -8,7 +8,7 @@ ns = {"__file__": str(ROOT / "test_pipeline.py"), "__name__": "gen"}
 with contextlib.redirect_stdout(io.StringIO()):
     exec(compile(src[:src.index("class A:")], "gen", "exec"), ns)           # writes synthetic reference runs to data/
 record, P = ns["record"], ns["P"]
-import families, other_setup, audit_score, rut, sglang_collect
+import families, other_setup, audit_score, audit_text, rut, sglang_collect
 QUANT = ["fp16", "fp8", "int8-gptq", "int4-gptq", "int4-awq"]
 
 def write(folder, recs):
@@ -43,10 +43,17 @@ def api(cfg, name, declared, garble=False):
     for pid in range(P):
         r = record(cfg, 64, 9, pid, text_only=True); r["config"] = f"api:{name}"; r["declared"] = declared; r["batch"] = 0; r["rep"] = 0
         if garble: r["text"] = ["zz" + t for t in r["text"]]
+        if name.endswith("Shift2"):
+            for key in ("text", "lp", "topk"): r[key] = r[key][2:]
+        if name.endswith("Var"):       # CoreWeave-style: full reply text, log-probabilities skip 1 to 3 leading tokens
+            r["reply"] = "".join(r["text"]); s = 1 + pid % 3
+            for key in ("text", "lp", "topk"): r[key] = r[key][s:]
         out.append(r)
     return out
 d = ROOT / "data-test-audit"; shutil.rmtree(d, ignore_errors=True); d.mkdir()
-for name, recs in (("FakeAWQ", api("int4-awq", "FakeAWQ", "bf16")), ("Honest", api("bf16", "Honest", "bf16")), ("Garbled", api("int4-awq", "Garbled", "bf16", True))):
+for name, recs in (("FakeAWQ", api("int4-awq", "FakeAWQ", "bf16")), ("Honest", api("bf16", "Honest", "bf16")), ("Garbled", api("int4-awq", "Garbled", "bf16", True)),
+                   ("FakeAWQShift2", api("int4-awq", "FakeAWQShift2", "bf16")), ("HonestShift2", api("bf16", "HonestShift2", "bf16")),
+                   ("FakeAWQVar", api("int4-awq", "FakeAWQVar", "bf16")), ("HonestVar", api("bf16", "HonestVar", "bf16"))):
     with open(d / f"api_{name}.jsonl", "w") as fh:
         for r in recs: fh.write(json.dumps(r) + "\n")
 run(audit_score.main, ref="data", audit="data-test-audit", alpha=0.01, min_prompts=10)
@@ -54,6 +61,20 @@ aud = json.loads((ROOT / "results" / "audit.json").read_text())
 assert aud["FakeAWQ"]["detected"] == "int4-awq", aud["FakeAWQ"]
 assert aud["Honest"]["detected"] == "bf16", aud["Honest"]
 assert aud["Garbled"]["detected"] is None, aud["Garbled"]
+assert aud["FakeAWQShift2"]["detected"] == "int4-awq", aud["FakeAWQShift2"]
+assert aud["HonestShift2"]["detected"] == "bf16", aud["HonestShift2"]
+assert aud["FakeAWQVar"]["detected"] == "int4-awq", aud["FakeAWQVar"]
+assert aud["HonestVar"]["detected"] == "bf16", aud["HonestVar"]
+ref_r = {"text": ["The", " main", " difference", " between", " an"]}
+eo = audit_score.exact_offset
+assert eo({"reply": "The main difference between an", "text": [" difference", " between", " an"]}, ref_r) == 2
+assert eo({"reply": "The main difference between an", "text": ["The", " main", " difference", " between", " an"]}, ref_r) == 0
+assert eo({"reply": "A main difference between an", "text": [" difference", " between", " an"]}, ref_r) is None
+assert eo({"reply": "There are 100 US", "text": [" US"]}, {"text": ["There", " are", " ", "100", " US"]}) == 4
+txt_out = run(audit_text.main, ref="data", audit="data-test-audit")
+txt = json.loads((ROOT / "results" / "audit_text.json").read_text())
+assert set(txt) >= {"FakeAWQVar", "HonestVar"} and "FakeAWQ" not in txt, list(txt)   # only records with reply text
+assert txt["HonestVar"]["bf16"]["prompts"] == P, txt["HonestVar"]
 print("audit_score:", {k: v["detected"] for k, v in aud.items()}, "| FakeAWQ confidence", aud["FakeAWQ"]["confidence"])
 
 # 3. RUT: identical distributions reject near alpha, shifted ones nearly always.
