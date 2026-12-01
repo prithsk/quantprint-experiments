@@ -55,11 +55,20 @@ def main(a):
     (ROOT / a.out / f"{a.config}.meta.json").write_text(json.dumps({
         "config": a.config, "family": a.family, "model": cfg["model"], "vllm": vllm.__version__, "torch": torch.__version__, "gpu": gpu,
         "prefix_cache": a.prefix_cache, "probes": a.probes, "tokens": a.tokens, "k": a.k,
+        "temperature": a.temperature, "seed_base": a.seed_base,
         "date": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")}, indent=2))
     tok = llm.get_tokenizer()
     chat = lambda p: tok.apply_chat_template([{"role": "user", "content": p}], tokenize=False, add_generation_prompt=True)
     probes_c, fillers_c = [chat(p) for p in probes], [chat(p) for p in fillers]
     sp = SamplingParams(temperature=0.0, max_tokens=a.tokens, logprobs=a.k)
+    # Sampled decoding: each probe gets its own fixed seed, the same in every setup, batch size and repeat, so two runs
+    # draw the same random numbers and pick a different token only where their log-probabilities differ.
+    def params(n_probe, n_total, ids):
+        if a.temperature == 0:
+            return sp
+        return [SamplingParams(temperature=a.temperature, max_tokens=a.tokens, logprobs=a.k, seed=a.seed_base + ids[i])
+                if i < n_probe else SamplingParams(temperature=a.temperature, max_tokens=a.tokens, logprobs=a.k)
+                for i in range(n_total)]
     out = (ROOT / a.out); out.mkdir(exist_ok=True)
     path = out / f"{a.config}.jsonl"
     with open(path, "a") as fh:
@@ -72,9 +81,12 @@ def main(a):
                 for i in range(0, len(order), per_call):
                     ids = order[i:i + per_call]
                     batch = [probes_c[j] for j in ids] + rng.sample(fillers_c, b - len(ids))
+                    per = params(len(ids), len(batch), ids)
                     rng.shuffle(batch_positions := list(range(len(batch))))
                     batch = [batch[p] for p in batch_positions]
-                    res = llm.generate(batch, sp, use_tqdm=False)
+                    if isinstance(per, list):
+                        per = [per[p] for p in batch_positions]
+                    res = llm.generate(batch, per, use_tqdm=False)
                     for pos, r in zip(batch_positions, res):
                         if pos >= len(ids):
                             continue                              # a filler
@@ -95,6 +107,8 @@ if __name__ == "__main__":
     ap.add_argument("--batches", default="1,8,64"); ap.add_argument("--repeats", type=int, default=2)
     ap.add_argument("--probes", type=int, default=200); ap.add_argument("--tokens", type=int, default=64)
     ap.add_argument("--k", type=int, default=5); ap.add_argument("--gpu-mem", type=float, default=0.85)
+    ap.add_argument("--temperature", type=float, default=0.0, help="0 is greedy; above 0 samples with a fixed seed per probe")
+    ap.add_argument("--seed-base", type=int, default=1000)
     ap.add_argument("--prefix-cache", action="store_true", help="turn vLLM prefix caching on, as the first data set had it")
     ap.add_argument("--out", default=None, help="output folder; defaults to data-<family>, or data-nocache for qwen2.5-7b")
     main(ap.parse_args())

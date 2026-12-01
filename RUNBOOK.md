@@ -255,3 +255,16 @@ A pod that stops, for example when the balance runs out, loses its whole disk. T
    first and put it back on exit (testguard.py), so running them never wipes real results.
 3. Regenerate the tables: `analyze.py --data <folder>`, `magnitude_thresholds.py --data <folder>`,
    `mechanism.py --data <folder>`, `robustness.py --data <folder>`, `families_summary.py` and `investigate.py`.
+
+## 14. Reviewer experiments (about $2 to $4 on one A100)
+
+One job answers the three reviewer questions that need a GPU: Llama transfer to a second GPU and to SGLang, QuantPrint
+with sampled decoding, and samples for the Gao et al. baseline. Rent an A100 (80 GB or 40 GB), set HF_TOKEN as before,
+then in the pod's web terminal:
+
+    cd /workspace && git clone https://github.com/prithsk/quantprint-experiments && cd quantprint-experiments
+    bash run_gpu.sh jobs/review.sh
+
+It checks the Hugging Face token before any GPU work, uploads after each step and terminates the pod when every upload
+succeeds. On your computer afterward: `python download_results.py`, then paste the output of
+`type results\transfer-*.txt`, `type results\combined-data-qwen2.5-7b-t07-*.md` and `type results\gao-data-gao-qwen2.5-7b.md`.

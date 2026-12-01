@@ -9,7 +9,7 @@ ns = {"__file__": str(ROOT / "test_pipeline.py"), "__name__": "gen"}
 with contextlib.redirect_stdout(io.StringIO()):
     exec(compile(src[:src.index("class A:")], "gen", "exec"), ns)           # writes synthetic reference runs to data/
 record, P = ns["record"], ns["P"]
-import families, other_setup, audit_score, audit_text, rut, sglang_collect
+import families, other_setup, audit_score, audit_text, rut, sglang_collect, combined, gao_test
 QUANT = ["fp16", "fp8", "int8-gptq", "int4-gptq", "int4-awq"]
 
 def write(folder, recs):
@@ -103,7 +103,31 @@ except SystemExit as e:
     assert "Paste this to Claude" in str(e)
 print("sglang parser: ok")
 
+# 5. Combined rule: quantized synthetic runs must be found, and held-out BF16 must stay near alpha.
+run(combined.main, data="data", ns="5,10", alpha=0.01, trials=100)
+comb = json.loads((ROOT / "results" / "combined-data.json").read_text())
+assert all(x <= 6 for x in comb["BF16 held out/both"]), comb["BF16 held out/both"]
+assert all(comb[f"{c}/both"][-1] >= 90 for c in QUANT), {c: comb[f"{c}/both"] for c in QUANT}
+print("combined rule: ok")
+
+# 6. Gao et al. test: same distribution near 5%, a shifted one well above it.
+import numpy as np
+g = np.random.default_rng(0); V, L, PP = 30, 12, 20
+base = g.dirichlet(np.ones(V) * 0.3, size=(PP, L))
+def gwrite(name, m, shift, seed):
+    r = np.random.default_rng(seed); (ROOT / "data-test-gao").mkdir(exist_ok=True)
+    with open(ROOT / "data-test-gao" / f"{name}.jsonl", "w") as f:
+        for q in range(PP):
+            pr = base[q] * (1 - shift) + shift * np.random.default_rng(99 + q).dirichlet(np.ones(V), size=L)
+            for i in range(m):
+                f.write(json.dumps({"pid": q, "idx": i, "tokens": [int(r.choice(V, p=pr[j] / pr[j].sum())) for j in range(L)]}) + "\n")
+gwrite("reference-bf16", 40, 0, 1); gwrite("honest-bf16", 20, 0, 2); gwrite("target-int4-awq", 20, 0.5, 3)
+run(gao_test.main, data="data-test-gao", budgets="10x10", tokens=L, alpha=0.05, perms=50, trials=60)
+gres = json.loads((ROOT / "results" / "gao-data-test-gao.json").read_text())
+assert gres["honest-bf16"][0] <= 15 and gres["target-int4-awq"][0] >= 50, gres
+print("gao test: ok")
+
 assert families.data_dir("qwen2.5-7b") == "data-nocache" and families.data_dir("llama3.1-8b") == "data-llama3.1-8b"
-for f in ("data", "data-test-other", "data-test-audit", "data-rut-test", "results"):
+for f in ("data", "data-test-other", "data-test-audit", "data-rut-test", "data-test-gao", "results"):
     shutil.rmtree(ROOT / f, ignore_errors=True)
 print("all tests passed")
