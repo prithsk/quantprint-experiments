@@ -29,6 +29,8 @@ def load_llm(cfg, gpu_mem=0.85, prefix_cache=False, max_len=2048):
               gpu_memory_utilization=gpu_mem, seed=0, enable_prefix_caching=prefix_cache)
     if cfg.get("kv_cache_dtype"):
         kw["kv_cache_dtype"] = cfg["kv_cache_dtype"]
+    if cfg.get("tp", 1) > 1:
+        kw["tensor_parallel_size"] = cfg["tp"]      # a 70B model in BF16 needs two 80 GB GPUs
     try:
         return LLM(**kw)
     except Exception:

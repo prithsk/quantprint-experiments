@@ -268,3 +268,17 @@ then in the pod's web terminal:
 It checks the Hugging Face token before any GPU work, uploads after each step and terminates the pod when every upload
 succeeds. On your computer afterward: `python download_results.py`, then paste the output of
 `type results\transfer-*.txt`, `type results\combined-data-qwen2.5-7b-t07-*.md` and `type results\gao-data-gao-qwen2.5-7b.md`.
+
+## 15. Everything left in one pod (2x H100 80 GB, about 6 to 7 hours)
+
+This runs section 14, TensorRT-LLM as a third engine and the 70B model, then terminates the pod.
+1. On Hugging Face, open meta-llama/Meta-Llama-3.1-70B-Instruct and accept its license. Each Llama repository has its
+   own approval, so the 8B approval does not cover it.
+2. Rent a pod with 2x H100 SXM 80 GB and a volume of 300 GB or more. Set HF_TOKEN as before.
+3. In the pod's web terminal:
+
+    cd /workspace && git clone https://github.com/prithsk/quantprint-experiments && cd quantprint-experiments
+    bash run_gpu.sh jobs/everything.sh
+
+Each step uploads its results when it finishes, so a failure in one step never loses the others. If TensorRT-LLM will
+not install, that step stops with instructions and the job moves on to the 70B model.

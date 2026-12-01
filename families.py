@@ -55,6 +55,19 @@ FAMILIES = {
         "int4-awq":  dict(model="Qwen/Qwen2.5-14B-Instruct-AWQ", quantization=None, dtype="float16"),
         "kv-fp8":    dict(model="Qwen/Qwen2.5-14B-Instruct", quantization=None, dtype="bfloat16", kv_cache_dtype="fp8"),
     },
+    # The 70B model, on two 80 GB GPUs with tensor parallelism. Meta's checkpoint is gated: accept the 70B license on
+    # Hugging Face as well, since each Llama repository has its own approval. INT8 W8A8 computes its matrix products in
+    # INT8, a different arithmetic from every other setup here.
+    "llama3.1-70b": {
+        "bf16":       dict(model="meta-llama/Meta-Llama-3.1-70B-Instruct", quantization=None, dtype="bfloat16", tp=2),
+        "fp16":       dict(model="meta-llama/Meta-Llama-3.1-70B-Instruct", quantization=None, dtype="float16", tp=2),
+        "fp8":        dict(model="meta-llama/Meta-Llama-3.1-70B-Instruct", quantization="fp8", dtype="bfloat16", tp=2),
+        "int8-w8a16": dict(model="neuralmagic/Meta-Llama-3.1-70B-Instruct-quantized.w8a16", quantization=None, dtype="float16", tp=2),
+        "int8-w8a8":  dict(model="RedHatAI/Meta-Llama-3.1-70B-Instruct-quantized.w8a8", quantization=None, dtype="bfloat16", tp=2),
+        "int4-w4a16": dict(model="RedHatAI/Meta-Llama-3.1-70B-Instruct-quantized.w4a16", quantization=None, dtype="float16", tp=2),
+        "int4-awq":   dict(model="hugging-quants/Meta-Llama-3.1-70B-Instruct-AWQ-INT4", quantization=None, dtype="float16", tp=2),
+        "kv-fp8":     dict(model="meta-llama/Meta-Llama-3.1-70B-Instruct", quantization=None, dtype="bfloat16", kv_cache_dtype="fp8", tp=2),
+    },
     # A larger model. BF16 needs about 66 GB, so use an 80 GB A100 or H100.
     "qwen2.5-32b": {
         "bf16":      dict(model="Qwen/Qwen2.5-32B-Instruct", quantization=None, dtype="bfloat16"),
@@ -64,7 +77,7 @@ FAMILIES = {
         "int4-awq":  dict(model="Qwen/Qwen2.5-32B-Instruct-AWQ", quantization=None, dtype="float16"),
     },
 }
-NAMES = {"bf16": "BF16", "fp16": "FP16", "fp8": "FP8", "int8-gptq": "INT8 GPTQ", "int8-w8a16": "INT8 W8A16", "int8-wo": "INT8 weight-only",
+NAMES = {"bf16": "BF16", "fp16": "FP16", "fp8": "FP8", "int8-gptq": "INT8 GPTQ", "int8-w8a16": "INT8 W8A16", "int8-wo": "INT8 weight-only", "int8-w8a8": "INT8 W8A8",
          "int4-gptq": "INT4 GPTQ", "int4-awq": "INT4 AWQ", "int4-llmc": "INT4 GPTQ, llm-compressor", "int4-bnb": "INT4 bitsandbytes", "kv-fp8": "BF16, FP8 KV cache", "int4-w4a16": "INT4 W4A16"}
 ORDER = list(NAMES)
 

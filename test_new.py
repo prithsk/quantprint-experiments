@@ -9,7 +9,7 @@ ns = {"__file__": str(ROOT / "test_pipeline.py"), "__name__": "gen"}
 with contextlib.redirect_stdout(io.StringIO()):
     exec(compile(src[:src.index("class A:")], "gen", "exec"), ns)           # writes synthetic reference runs to data/
 record, P = ns["record"], ns["P"]
-import families, other_setup, audit_score, audit_text, rut, sglang_collect, combined, gao_test
+import families, other_setup, audit_score, audit_text, rut, sglang_collect, combined, gao_test, trtllm_collect
 QUANT = ["fp16", "fp8", "int8-gptq", "int4-gptq", "int4-awq"]
 
 def write(folder, recs):
@@ -126,6 +126,19 @@ run(gao_test.main, data="data-test-gao", budgets="10x10", tokens=L, alpha=0.05, 
 gres = json.loads((ROOT / "results" / "gao-data-test-gao.json").read_text())
 assert gres["honest-bf16"][0] <= 15 and gres["target-int4-awq"][0] >= 50, gres
 print("gao test: ok")
+
+# 7. TensorRT-LLM parser: vLLM-style dicts and plain floats parse, anything else stops with a message to paste.
+class LP:
+    def __init__(self, v): self.logprob = v
+c, top = trtllm_collect.chosen_and_topk({13: LP(-0.1), 7: LP(-2.3)}, 13, 5)
+assert c == -0.1 and top == [[13, -0.1], [7, -2.3]], (c, top)
+assert trtllm_collect.chosen_and_topk(-0.4, 9, 5) == (-0.4, [])
+try:
+    trtllm_collect.chosen_and_topk("x", 9, 5); raise AssertionError("bad format should stop")
+except SystemExit as e:
+    assert "Paste this to Claude" in str(e)
+assert families.configs("llama3.1-70b")["bf16"]["tp"] == 2 and "int8-w8a8" in families.NAMES
+print("tensorrt-llm parser and 70B family: ok")
 
 assert families.data_dir("qwen2.5-7b") == "data-nocache" and families.data_dir("llama3.1-8b") == "data-llama3.1-8b"
 for f in ("data", "data-test-other", "data-test-audit", "data-rut-test", "data-test-gao", "results"):
