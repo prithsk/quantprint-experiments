@@ -269,9 +269,10 @@ It checks the Hugging Face token before any GPU work, uploads after each step an
 succeeds. On your computer afterward: `python download_results.py`, then paste the output of
 `type results\transfer-*.txt`, `type results\combined-data-qwen2.5-7b-t07-*.md` and `type results\gao-data-gao-qwen2.5-7b.md`.
 
-## 15. Everything left in one pod (2x H100 80 GB, about 6 to 7 hours)
+## 15. Everything left in one pod (2x H100 80 GB, about 7 to 8 hours)
 
-This runs section 14, TensorRT-LLM as a third engine and the 70B model, then terminates the pod.
+This runs section 14, TensorRT-LLM as a third engine, SGLang again on the H100 so FP8 loads, and the 70B model, then
+terminates the pod.
 1. On Hugging Face, open meta-llama/Meta-Llama-3.1-70B-Instruct and accept its license. Each Llama repository has its
    own approval, so the 8B approval does not cover it.
 2. Rent a pod with 2x H100 SXM 80 GB and a volume of 300 GB or more. Set HF_TOKEN as before.

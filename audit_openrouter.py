@@ -78,6 +78,6 @@ if __name__ == "__main__":
     ap.add_argument("--model", default="qwen/qwen-2.5-7b-instruct"); ap.add_argument("--probes", type=int, default=120)
     ap.add_argument("--tokens", type=int, default=64); ap.add_argument("--k", type=int, default=5)
     ap.add_argument("--pause", type=float, default=0.2); ap.add_argument("--out", default=None, help="defaults to data-audit-<model>, so each model keeps its own folder")
-    ap.add_argument("--provider", default=None, help="query only this provider, e.g. CoreWeave")
+    ap.add_argument("--provider", default=None, help="query only this provider, by its OpenRouter name")
     ap.add_argument("--list", action="store_true", help="only list providers, their declared precision and logprob support")
     main(ap.parse_args())

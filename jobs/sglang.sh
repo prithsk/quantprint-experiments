@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # QuantPrint on a second engine. Each Qwen 7B setup gets its own SGLang server with prefix caching off, in a separate
 # Python environment so SGLang and vLLM never fight over package versions. About 60 minutes on an H100.
+# OUT=data-sglang-h100 bash jobs/sglang.sh writes to another folder, so a new GPU never mixes with the old run.
 set -e
 [ -x ~/venv-sglang/bin/python ] || uv venv -q --seed ~/venv-sglang
 echo "Installing SGLang, about 5 minutes the first time..."
 uv pip install -q --python ~/venv-sglang/bin/python "sglang[all]" datasets numpy scikit-learn
-SG=~/venv-sglang/bin/python; OUT=data-sglang; mkdir -p $OUT logs results
+SG=~/venv-sglang/bin/python; OUT=${OUT:-data-sglang}; R=${OUT#data-}; mkdir -p $OUT logs results
 for c in bf16 fp16 fp8 int8-gptq int4-gptq int4-awq; do
   [ -f $OUT/$c.done ] && { echo "$c already collected"; continue; }; rm -f $OUT/$c.jsonl
   read MODEL DTYPE Q < <(python -c "import families; c=families.configs('qwen2.5-7b')['$c']; print(c['model'], c['dtype'], c['quantization'] or '-')")
@@ -24,5 +25,5 @@ for c in bf16 fp16 fp8 int8-gptq int4-gptq int4-awq; do
   else echo "SKIP: $c produced no data, so the analysis leaves it out"; fi
 done
 python other_setup.py --ref data-nocache --other $OUT
-python analyze.py --data $OUT > results/report-sglang.md 2>&1; sed -n '/## Direction detector/,/## RQ2/p' results/report-sglang.md
-tar czf /workspace/results-sglang.tar.gz $OUT results/other-$OUT.* results/report-sglang.md && echo "Saved /workspace/results-sglang.tar.gz"
+python analyze.py --data $OUT > results/report-$R.md 2>&1; sed -n '/## Direction detector/,/## RQ2/p' results/report-$R.md
+tar czf /workspace/results-$R.tar.gz $OUT results/other-$OUT.* results/report-$R.md && echo "Saved /workspace/results-$R.tar.gz"

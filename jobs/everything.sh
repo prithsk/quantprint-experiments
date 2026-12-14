@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Every remaining experiment in one pod with two 80 GB GPUs, best 2x H100 SXM. About 6 to 7 hours.
+# Every remaining experiment in one pod with two 80 GB GPUs, best 2x H100 SXM. About 7 to 8 hours.
 #   1. jobs/review.sh: Llama transfer to this GPU and to SGLang, sampled decoding, the Gao et al. baseline
 #   2. jobs/trtllm.sh: TensorRT-LLM as a third engine
-#   3. jobs/family.sh llama3.1-70b: the 70B model in BF16, FP16, FP8, INT8 W8A16, INT8 W8A8, INT4 and an FP8 KV cache
+#   3. jobs/sglang.sh on this H100: Qwen 7B under SGLang with FP8, which the first SGLang run could not load
+#   4. jobs/family.sh llama3.1-70b: the 70B model in BF16, FP16, FP8, INT8 W8A16, INT8 W8A8, INT4 and an FP8 KV cache
 # Needs a volume of 300 GB or more, since the 70B BF16 weights alone take about 140 GB.
 #   bash run_gpu.sh jobs/everything.sh
 set -e
@@ -16,6 +17,7 @@ save() { tar czf /workspace/logs.tar.gz -C "$(pwd)" logs 2>/dev/null; python upl
 step() { echo; echo "=================== $* ==================="; if "$@"; then echo "OK: $*"; else echo "FAILED: $* (continuing)"; fi; save; }
 step env AUTO_TERMINATE=0 bash jobs/review.sh
 step bash jobs/trtllm.sh
+step env OUT=data-sglang-h100 bash jobs/sglang.sh
 rm -rf ~/.cache/huggingface/hub/models--* 2>/dev/null || true
 step env GPU_MEM=0.92 bash jobs/family.sh llama3.1-70b
 rm -rf ~/.cache/huggingface/hub/models--* 2>/dev/null || true

@@ -46,7 +46,7 @@ def api(cfg, name, declared, garble=False):
         if garble: r["text"] = ["zz" + t for t in r["text"]]
         if name.endswith("Shift2"):
             for key in ("text", "lp", "topk"): r[key] = r[key][2:]
-        if name.endswith("Var"):       # CoreWeave-style: full reply text, log-probabilities skip 1 to 3 leading tokens
+        if name.endswith("Var"):       # full reply text, log-probabilities skip 1 to 3 leading tokens
             r["reply"] = "".join(r["text"]); s = 1 + pid % 3
             for key in ("text", "lp", "topk"): r[key] = r[key][s:]
         out.append(r)
